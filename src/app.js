@@ -145,51 +145,57 @@ export function mount(root,sheet,makeWorker,works){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${[0,2,3,4,6].map(i=>go(i,names[i],i===page?'active':'')).join('')}</nav>${page===2?'<span class="studioMark">CAMERA　/　04</span>':'<button class="upload primary" data-file="4">＋ 导入照片</button>'}</header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.2　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.3　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(2,'进入智能拍摄 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'进入构图学堂　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${studyPhoto(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
  }
+ // 参考线相对完整照片定位，缩略图与练习页共用。三分图本身已有白色网格。
  const studyLines=[
-  lines(),
-  'M50 0V100 M18 44H82 M8 96L18 44 M93 96L83 44',
-  'M71 0V100 M6 40H59 M6 36V44 M59 36V44',
-  'M0 100L87 0 M17 100L100 9',
-  'M0 100Q43 46 48 27 M100 95Q56 46 50 27 M33 100L48 27 M67 100L50 27',
-  'M32 13L68 13L69 81L32 81Z',
+  'M29.7 68.9a3.05 2.28 0 1 0 6.1 0a3.05 2.28 0 1 0 -6.1 0',
+  'M0 59.6H100 M49 24.8L50.3 59.6L48.6 94.5',
+  'M71 0V100 M16 40H59 M16 36V44 M59 36V44',
+  'M0 37.5L100 73 M27 32L82 64.8',
+  'M12 100Q31 82 43 71Q47.5 66 48 61L50 53L52.3 61Q53 66 57 71Q69 83 89 100 M0 89Q36 72 46 64L50 53L54 64Q66 72 100 89',
+  'M28 38L42 34L56 32L66.4 27.5L66.6 77L50 74L29 71L23.8 62L26 48Z',
   gridPath[6],
-  'M0 80L50 23L100 80Z',
-  'M0 52Q13 47 21 52T39 51T53 49T75 50T100 48 M0 70Q11 62 15 69Q34 52 52 61T75 60T100 66 M0 88Q28 67 58 82T100 88',
-  'M27 0C24 12 16 33 37 36S77 35 77 50S64 60 52 60L23 59C10 59 9 78 24 80S50 84 68 100',
-  'M12.5 0V100 M30.7 0V100 M48.8 0V100 M66.9 0V100 M85 0V100 M0 29.4H100 M0 56.6H100 M0 84H100',
-  'M4 18V5H15 M85 5H96V18 M4 82V95H15 M85 95H96V82'
+  'M0 74.5Q28 47 49.7 11.4Q71 47 100 74.5 M5 100L49.7 26.8L94.5 100',
+  'M27.9 0L26.2 51.5 Q19.3 55 20.2 69.2 Q21.1 84.4 28.9 85 M40 49V46H70V49 M40 88V91H70V88',
+  'M100 70C82 64 44 51 44.6 47C45 42 88.6 42 89.1 37.2C89.7 34.2 54 33.5 54 30C54 28.5 69 27.1 78.4 26.9',
+  'M22.8 16V29 M50 16V29 M77.5 16V29 M22.8 47V62 M77.5 47V62 M22.8 79V94 M50 79V94 M77.5 79V94 M42.4 48.6H58V61H42.4Z',
+  'M15 18V5H24 M76 5H85V18 M15 82V95H24 M76 95H85V82'
  ]
- const subjects=['岩岸灯塔','黑白建筑','雪地孤树','阶梯上的行人','林间吊桥','门洞外的巴士','彩色热气球','吉萨金字塔','日出时的群山','林中盘山路','彩色窗格','向日葵与蜜蜂']
+ const subjects=['山谷公路上的旅行车','冰山前的红帆与倒影','雪地孤树','花坡与山峰','林荫道的尽头','木板破洞中的棕榈树','橙色天井与螺旋楼梯','层叠的尖顶屋檐','电话听筒与行人','雪地中的弯曲栅栏','白墙蓝窗与窗边的老人','向日葵与蜜蜂']
  const lessons=[
- '灯塔落在右侧三分线上，左侧海面为视线留出延伸的空间。',
- '沿中轴对照建筑的轮廓。两侧结构对称，左侧的阴影打破了明暗的对称。',
- '孤树靠右，大片雪地与天空只留下轻微的明暗变化，衬托出树的尺度。',
- '楼梯上的光带从左下向右上延伸，行人正落在斜向光带里。',
- '从画面下角沿两侧桥索向里看，视线会经过桥上的行人。',
- '暗部的门洞围出第二个画框，亮处的巴士成为视觉重点。',
- '气球最饱满的位置靠近左上黄金分割点。两组线分别位于画面的 38.2% 和 61.8%。',
- '顺着金字塔两侧的斜边连到底部，宽阔的底边与塔尖形成稳定的三角形。',
- '从近处受光的山坡看到中景山脊，再看远处淡入雾中的群山。明暗分出了前后距离。',
- '沿道路中心线看，两次方向相反的转弯把视线从画面上方带到下方。',
- '窗户的中心等距排列，墙面的颜色变化让重复的结构产生节奏。',
- '花盘和花瓣一直延伸到画面之外。靠近拍摄时，保留蜜蜂和花蕊的细节。'
+ '旅行车靠近左下交点，右侧公路把视线引向山谷深处。',
+ '以船底的水线为轴，上下两片红帆在水面相映。',
+ '孤树偏向右侧，大片雪地和天空衬出树的轮廓。',
+ '花坡从左上斜向右下，与身后山脊的走向呼应。',
+ '路缘和两排树干向远处收拢，让视线落在林荫道尽头。',
+ '木板的破洞框住棕榈树，深色边缘衬出明亮的蓝天。',
+ '楼梯向内收拢，天空最窄处靠近左上黄金分割点。',
+ '两层屋檐的斜边分别汇向尖顶，形成嵌套的三角形。',
+ '对焦近处的听筒，让身后的行人虚化，拉开空间距离。',
+ '从右下沿栅栏绕过行人，顺着两道弯走向远处的树。',
+ '九扇蓝窗等距排列，唯独中央开着窗，露出老人的身影。',
+ '让花瓣伸出画面边缘，把注意力集中在蜜蜂与花蕊上。'
  ]
  const photoGuide=i=>`<svg aria-hidden="true" class="overlay guides lessonLines" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${studyLines[i]}"/></svg>`
- const studyPhoto=i=>`<img class="studyPhoto" draggable="false" alt="${subjects[i]}" src="${works[i].src}">${photoGuide(i)}`
+ const studyPhoto=i=>{
+   const {width,height,offset,src}=works[i],edge=Math.min(width,height)
+   // 4.0 方形画框只裁显示区域，图像和 SVG 在同一坐标系内同步缩放。
+   return `<span class="studyCrop"><span class="studyOriginal" style="width:${100*width/edge}%;height:${100*height/edge}%;left:${-100*(width>height?offset:0)/edge}%;top:${-100*(height>width?offset:0)/edge}%"><img class="studyPhoto" draggable="false" alt="${subjects[i]}" src="${src}">${photoGuide(i)}</span></span>`
+ }
+
  async function studySample(i){
    const id=++importSeq,img=new Image()
    img.src=works[i].src
    try{
     await img.decode()
     if(id!==importSeq)return
-    const c=scaled(img,1600)
+    const c=scaled(img,2048)
     c.lesson=i
-    mode=[3,2,3,2,3,2,3,3,3,3,2,4][i]
+    mode=[3,3,3,3,3,2,2,2,2,3,2,4][i]
     preferences.ratio=0
     reset(c,subjects[i],2)
    }catch{note('未能载入示例照片')}
@@ -197,10 +203,9 @@ export function mount(root,sheet,makeWorker,works){
 
 
  function studies(){
-   return intro(3,'轻点图片切换参考线。选一张示例练习，或把构图带到相机中。')+`<div class="gallery">${rules.map(([n,en,t],i)=>{
-     const credit=works[i]
-     return `<article><button class="frame studyPicture" aria-label="切换${n}参考线" aria-pressed="true" data-guides="${i}">${studyPhoto(i)}</button>
-      <small>${num(i)} · ${en}</small><h3>${n}</h3><p>${lessons[i]}</p><a class="photographer" href="${credit.link}" target="_blank" rel="noopener noreferrer">${credit.name} / Unsplash</a>
+   return intro(3,'点图片切换标记，选「用示例练习」看全图。')+`<div class="gallery">${rules.map(([n,en,t],i)=>{
+     return `<article><button class="frame studyPicture" aria-label="切换${n}${i===0?'落点标记':'参考线'}" aria-pressed="true" data-guides="${i}">${studyPhoto(i)}</button>
+      <small>${num(i)} · ${en}</small><h3>${n}</h3><p>${lessons[i]}</p>
       <div class="row"><button class="link" data-practice="${i}">用示例练习</button><button class="link" data-study="${i}">带到相机 ↗</button></div></article>`
    }).join('')}</div>`
  }
@@ -210,7 +215,7 @@ export function mount(root,sheet,makeWorker,works){
   if(p===6&&liveSnapshot)try{frameSource=liveSnapshot()}catch{note('当前帧不可用，请等待画面恢复');return}
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.2</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.3</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
     main.innerHTML=home();$('restore').onclick=restore
