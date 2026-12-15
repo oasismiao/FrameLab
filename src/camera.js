@@ -25,11 +25,14 @@ const glyphs={
  close:'M6 6l12 12M6 18 18 6',
  aim:'M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  arrow:'M4 12h16m-7-7 7 7-7 7',
+ next:'M9 6l6 6-6 6',
+ download:'M12 4v11m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3',
  stop:'M6 6h12v12H6z'
 }
 export function glyph(key){
  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="${glyphs[key]}"/></svg>`
 }
+export function actionIcon(key){return '<span class="actionIcon actionIcon--'+key+'">'+glyph(key)+'</span>'}
 export function lensButton(id,key,text,label=false){
  return `<button type="button" id="${id}" class="lensBtn" aria-label="${text}" title="${text}">${glyph(key)}${label?'<span>'+text+'</span>':''}</button>`
 }
@@ -81,7 +84,7 @@ export function cameraTemplate({modes,styleSelect,params,slider,enhanced}){
    <p>自动和人像模式会检测人脸与直立行人。未识别时可点选人物，侧脸朝向可手动修正。美学增强用 NIMA 对最多 6 幅不同取景评分，缩略图数字为美学分。参考传统分和同组美学分差重新排序，手选构图时暂停评分。</p><p>拖动照片可调整取景。原幅没有移动空间时会放大至 1.2 倍，点「还原」恢复。</p><p>白色实线标记当前主体，金色虚线标出场景中的建议位置。主体接近虚线时，快门变绿并显示「推荐拍摄」。轻微移动时虚线跟随背景，换景稳定后重新推荐。水平参考来自画面中的长直线。</p>
    <div id="subjectTools"><h3>主体选择</h3><div class="row"><button id="unseed">自动选择主体</button><button id="pair">添加第二主体</button></div></div>
    <details><summary>高级选区设置</summary>${params()}<p id="why"></p></details>
-   <button id="analyseLive" class="openAnalysis" disabled>在算法实验室查看这一帧 ↗</button>
+   <button id="analyseLive" class="openAnalysis" disabled>在算法实验室查看这一帧${actionIcon('next')}</button>
  </dialog>
  </section>`
 }

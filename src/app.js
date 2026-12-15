@@ -1,4 +1,4 @@
-import {glyph,windowBox,translatePoint,sceneAngle,cameraTemplate} from './camera.js'
+import {glyph,actionIcon,windowBox,translatePoint,sceneAngle,cameraTemplate} from './camera.js'
 import {labPage} from './lab.js'
 import {localNima} from './aesthetic.js'
 import {candidates,aestheticOrder,networks,bounds} from './experiment.js'
@@ -146,8 +146,8 @@ export function mount(root,sheet,makeWorker,works){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${[0,2,3,4,6].map(i=>go(i,names[i],i===page?'active':'')).join('')}</nav>${page===2?'<span class="studioMark">CAMERA　/　04</span>':'<button class="upload primary" data-file="4">＋ 导入照片</button>'}</header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.6　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
-   <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.6　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机${actionIcon('arrow')}</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室${actionIcon('next')}</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导${actionIcon('next')}</button> <button class="link" id="restore">打开本地草稿</button></div>
+   <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片${actionIcon('next')}</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(2,'进入智能拍摄 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'进入构图学堂　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${studyPhoto(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
  }
@@ -207,7 +207,7 @@ export function mount(root,sheet,makeWorker,works){
    return intro(3,'点图片切换标记，选「用示例练习」看全图。')+`<div class="gallery">${rules.map(([n,en,t],i)=>{
      return `<article><button class="frame studyPicture" aria-label="切换${n}${i===0?'落点标记':'参考线'}" aria-pressed="true" data-guides="${i}">${studyPhoto(i)}</button>
       <small>${num(i)} · ${en}</small><h3>${n}</h3><p>${lessons[i]}</p>
-      <div class="row"><button class="link" data-practice="${i}">用示例练习</button><button class="link" data-study="${i}">带到相机 ↗</button></div></article>`
+      <div class="row"><button class="link" data-practice="${i}">用示例练习</button><button class="link" data-study="${i}">带到相机${actionIcon('next')}</button></div></article>`
    }).join('')}</div>`
  }
  const empty=p=>`<div class="empty"><h2>${'选择一张照片'}</h2><div class="row"><button class="primary" data-file="${p}">导入照片</button>${go(2,'实时拍摄','outline')}</div><p>也可以从示例开始</p><div class="sampleBar">${[1,2,3,4].map(i=>`<button data-sample="${i}" data-next="${p}">${picture(i)}${modes[i][0]}</button>`).join('')}</div></div>`
@@ -931,7 +931,7 @@ async function capture(p){
  else waiting('开启相机获得实时指导，或从相册选择一张照片练习。')
 }
 function editor(main){
- main.innerHTML=`<div class="bar"><strong>Photo Lab</strong><span id="fileName"></span><div class="row">${['实时拍摄','系统相机'].includes(title)?btn('directSave','保存原片','outline')+btn('retake','重拍'):''}${btn('reset','全部复位')}${go(6,'算法实验室')}${btn('export','导出　↗','primary')}</div></div>
+ main.innerHTML=`<div class="bar"><strong>Photo Lab</strong><span id="fileName"></span><div class="row">${['实时拍摄','系统相机'].includes(title)?btn('directSave','保存原片','outline')+btn('retake','重拍'):''}${btn('reset','全部复位')}${go(6,'算法实验室'+actionIcon('next'))}${btn('export','导出'+actionIcon('download'),'primary')}</div></div>
  <div class="timeline"><button id="undo">↶ 上一步</button><button id="redo">↷ 重做</button><select id="steps" aria-label="编辑历史"></select><button id="enhance">自动优化</button><span id="toneInfo"></span></div>
 <div class="darkroom"><section class="bench"><div class="mat"><div id="paper"><canvas id="result"></canvas><canvas id="before" class="overlay"></canvas><canvas id="paint" class="overlay" hidden></canvas><div class="overlay" id="cropMark"></div><i id="divider" hidden></i></div></div>
  <div class="row strip">${btn('hold','按住看原片')}${btn('split','划动对比')}${btn('minus','−')}${btn('fit','100%')}${btn('plus','＋')}<span id="size"></span><span id="progress" role="status"></span></div></section>

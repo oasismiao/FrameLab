@@ -1,4 +1,5 @@
 import {candidates,applyScores,pick,paintCrop,networks,highlights,lapVariance,exportCSV} from './experiment.js'
+import {actionIcon} from './camera.js'
 import {defaults,kernel} from './vision.js'
 import {explain} from './director.js'
 import {localNima} from './aesthetic.js'
@@ -20,11 +21,11 @@ export function labPage(main,tools){
  <label>主体分割<select id="method"><option value="auto">自动</option><option value="otsu">Otsu 阈值</option><option value="grow">区域生长</option><option value="cluster">K-means 聚类</option></select></label>
  ${slider('sigma','高斯 σ',.4,3,defaults.sigma,.1)}${slider('lo','Canny 低阈值',1,180,defaults.lo)}${slider('hi','Canny 高阈值',2,255,defaults.hi)}${slider('tol','生长容差',10,155,defaults.tol)}
  <div class="row"><button id="clearSeed">清除选点</button><button id="restoreParams">复位参数</button></div>
- <button id="editLab" class="outline" disabled>将输入送入暗房 →</button><button id="proof" class="primary" disabled>导出过程图 PNG</button>
+ <button id="editLab" class="outline" disabled>将输入送入暗房 →</button><button id="proof" class="primary" disabled>导出过程图 PNG${actionIcon('download')}</button>
  </aside>
  <section class="analysisBoard">
  <div id="process">${names.map((n,i)=>'<button data-panel="'+i+'"><canvas></canvas><span><i>'+String(i+1).padStart(2,'0')+'</i>'+n+'</span></button>').join('')}</div>
- <div id="readings"></div><div class="stepNote"><button id="stepOpen" class="outline" disabled>逐步查看原理 ↗</button><span id="centers"></span></div></section></div>
+ <div id="readings"></div><div class="stepNote"><button id="stepOpen" class="outline" disabled>逐步查看原理${actionIcon('next')}</button><span id="centers"></span></div></section></div>
  <section class="decision"><div class="labSub"><h2>候选取景 <small>Comparison</small></h2><span id="winner"></span></div>
  <div id="compare"></div><p id="formula"></p>
  <details><summary>查看评分依据与计算方式</summary><div id="terms"></div><p>传统分由构图依据、左右干扰、移动成本、画面平衡和视线留白五项相加，限制在 0～100。评分是规则偏好，不是百分制考试分数。NIMA 根据 10 档概率求期望，再将 1～10 映射到 0～100。混合分按设置的权重线性组合。对照模式保持传统排序。最多展示三种不同的画内取景，近似裁剪只保留一项。</p></details>
@@ -344,7 +345,7 @@ export function labPage(main,tools){
    if(!single)return
    const r=single,board=canvas(1760,1530),ctx=g(board)
    const put=(label,x,y,size,color='#1c1b19',weight=400,max=1630)=>{
-     ctx.fillStyle=color;ctx.font=weight+' '+size+'px "Microsoft YaHei", Arial';ctx.fillText(label,x,y,max)
+     ctx.fillStyle=color;ctx.font=weight+' '+size+'px "FrameLab Song", SimSun, "Songti SC", serif';ctx.fillText(label,x,y,max)
    }
    ctx.fillStyle='#f3f0e8';ctx.fillRect(0,0,board.width,board.height)
    put('FrameLab  /  04',56,56,25,'#71363b',700)

@@ -16,7 +16,7 @@ const program=await js('camera')+'\n'+cv+'\n'+await js('aesthetic')+'\n'+await j
 new Function(program)
 new Function(worker)
 const payload=await bundle()
-const legal=(await Promise.all(['ATTRIBUTION.md','vendor/idealo.txt','vendor/ort-license.txt','vendor/detectors-license.txt'].map(read))).join('\n\n')
+const legal=(await Promise.all(['ATTRIBUTION.md','vendor/idealo.txt','vendor/ort-license.txt','vendor/detectors-license.txt','vendor/noto-serif-sc-OFL.txt'].map(read))).join('\n\n')
 if(/<\/script/i.test(payload+legal+program))throw Error('Unexpected embedded closing tag')
 const html=(await read('index.html')).replace('<link rel="stylesheet" href="./src/style.css">',()=>'<style>'+css+'</style>').replace(/<script type="module".*?<\/script>/,()=>'<script type="text/plain" id="legal">'+legal+'</script><script type="text/plain" id="inference">'+payload+'</script><script>\n"use strict";\n'+program+'\n</script>')
 await writeFile('dist/index.html',html)
