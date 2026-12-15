@@ -15,7 +15,7 @@ try{for(const width of [390,1366]){
  if(scene===1){g.fillStyle='#f5bb6d';g.beginPath();g.arc(465,220,110,0,7);g.fill()}}
  draw();setInterval(draw,40);return c.captureStream(25)
  }}})})
- await p.goto(require('node:url').pathToFileURL(require('path').resolve('dist/index.html')).href)
+ await p.goto(require('node:url').pathToFileURL(require('path').resolve(process.argv[2]||'dist/index.html')).href)
  const click=s=>p.click(s),wait=t=>p.waitForTimeout(t),get=s=>p.textContent(s)
  const status=()=>p.evaluate(()=>['liveLabel','advice','reason','plans'].map(i=>document.getElementById(i).textContent).concat(document.querySelector('.goal')?.getAttribute('transform'),document.body.scrollWidth))
  await click('[data-live]');await p.waitForSelector('path.goal');await wait(500)

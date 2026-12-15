@@ -167,3 +167,61 @@ dialog{background:var(--paper);color:var(--ink);padding:24px;width:min(400px,95%
 #draftState{color:var(--mute);width:100%;padding-bottom:5px}
 @media(max-width:780px){.page4 .tools{padding-top:4px}.page4 .bench{height:clamp(195px,35dvh,490px)}.page4 .tooltabs{top:calc(76px + clamp(195px,35dvh,490px))}}
 
+
+/* 构图实验室 */
+.lab{font:14px/1.55 var(--sans);padding-bottom:20px}
+.labTitle,.labInfo,.labSub{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.labTitle{padding:24px 0 16px}
+.labTitle small{color:var(--red);margin-bottom:4px}
+.labTitle h1{font:500 clamp(27px,3vw,44px)/1.25 var(--text);letter-spacing:2px}
+.labTitle button,.labSub button{font:14px var(--sans)}
+.labInfo{border-top:1px solid var(--hair);padding:10px 0;overflow-wrap:anywhere}
+#stat,#readings,#batchMsg,.lab p,#modelState{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.labBody{display:grid;grid-template-columns:222px minmax(0,1fr);gap:24px}
+.labBody aside{border-right:1px solid var(--hair);padding-right:20px}
+.labBody aside h3{font:21px var(--text);margin:0 0 10px}
+.labBody aside>label{margin:6px 0}
+.labBody .range{margin:7px 0}
+.labBody .range input{height:12px}
+.labBody select{margin:3px 0;padding:6px}
+.labBody p{line-height:1.55;margin:8px 0}
+.labBody aside .row{gap:2px}
+.labBody aside button{font-size:13px;padding:7px}
+#editLab{width:100%;margin-top:8px}
+#process{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#process button{padding:0;min-width:0;background:#201f1c;display:flex;align-items:center;flex-direction:column;justify-content:center}
+#process canvas{width:auto;max-width:100%;height:auto;max-height:100%;cursor:crosshair;display:block}
+#process button{position:relative;height:clamp(130px,13vw,245px);padding-bottom:26px}
+#process span{position:absolute;bottom:0;left:0;width:100%;height:26px;display:flex;align-items:center;gap:8px;background:var(--paper);font-size:13px}
+#process i{font:italic 14px var(--serif);color:var(--red)}
+#readings{padding:10px 0}
+.labSub{margin-top:22px;border-top:1px solid var(--hair);padding:18px 0 12px}
+.labSub h2{font-family:var(--text)}
+#winner{color:var(--red);font-weight:600}
+#compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#compare article{display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;background:var(--white);border:1px solid var(--hair);gap:10px;padding:10px}
+#compare article.selected{outline:2px solid var(--red);outline-offset:-2px}
+#compare canvas{width:100%;height:128px;object-fit:contain;background:#222}
+#compare span,#compare strong{display:block;font-size:13px;padding:3px 0}
+#terms{font-size:13px;line-height:2}
+#queue{max-height:210px;overflow:auto}
+#queue button{display:block;width:100%;text-align:left;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
+#licenses pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:80vw}
+.lab .attribution{margin-top:26px}
+.modelBar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--hair)}
+#modelState{flex:1;min-width:180px}
+@media(max-width:1100px){nav{gap:7px}nav button{font-size:13px}.labBody{grid-template-columns:188px minmax(0,1fr);gap:12px}.labBody aside{padding-right:10px}#compare article{grid-template-columns:1fr}#process{gap:7px}.labTitle .row{gap:6px}}
+@media(max-width:780px){
+ nav{overflow-x:auto;justify-content:space-between;max-width:100%;gap:9px}nav button{font-size:12px;white-space:nowrap;padding-inline:0}
+ .labTitle{padding:12px 0}.labTitle .primary,.labTitle button,.labSub .primary,.labSub button{padding:9px 7px;font-size:12px}
+ .labBody{display:flex;flex-direction:column}.labBody aside{order:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;border:0;padding:0}
+ .labBody aside h3,#engineTip,#alphaRow{grid-column:1/-1}
+ #process{grid-template-columns:repeat(3,minmax(0,1fr))}#process button{height:clamp(94px,27vw,152px);padding-bottom:21px}
+ #process span{font-size:11px;height:21px;gap:4px}#process i{font-size:11px}
+ #compare{gap:5px}#compare article{padding:4px;gap:2px}#compare canvas{height:80px}#compare span,#compare strong{font-size:11px}
+ .labInfo{gap:2px}#stat,#readings,.lab p{font-size:12px}.labSub h2{font-size:22px}
+ .modelBar{gap:6px}.modelBar select{font-size:12px}#modelState{font-size:12px}
+}
+
+
+#proof{margin-top:8px;width:100%;padding:9px 3px}.labBody aside .row{justify-content:center}

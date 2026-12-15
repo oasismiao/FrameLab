@@ -104,7 +104,7 @@ export function rank(a,mode=0){
      const dest=placement(a,i,mode,sign)
      const cost=.23*distance(dest,p)+.044*Math.abs(Math.log(dest.s))
      const context=i===2?unit(Math.abs(gap)*5)*(sign*gap<0?.14:-.14):-.10*sign*gap
-     return {sign,value:score+context-cost+cropScore(a,dest)+(f.gaze&&[0,2,6].includes(i)?-.27*sign*f.gaze:0)}
+     const terms=[score,context,-cost,cropScore(a,dest),f.gaze&&[0,2,6].includes(i)?-.27*sign*f.gaze:0];return {sign,terms,value:terms.reduce((a,b)=>a+b,0)}
    }).sort((a,b)=>b.value-a.value)
    return {i,...options[0]}
  })
@@ -213,5 +213,6 @@ function quality(f,subject){
  if(Math.min(...f.clutter)>.49)return '背景较杂，试换机位'
  return ''
 }
+
 
 

@@ -1,3 +1,6 @@
+import {labPage} from './lab.js'
+import {localNima} from './aesthetic.js'
+import {candidates,pick,applyScores,networks,bounds} from './experiment.js'
 import {Director,explain,instruction} from './director.js'
 import {analyze,clamp,defaults,kernel,target,recommend,shape,follow} from './vision.js'
 import {autoTone,curve,geometry,looks,controls,grade,initial,processPhoto} from './edit.js'
@@ -17,7 +20,7 @@ export function mount(root,sheet,makeWorker,loadCV){
  ['S 形曲线','S-curve','寻找弯曲的小路或河流，沿弧线安排主体。'],
  ['重复与节奏','Rhythm','寻找重复的结构，让主体成为节奏中的变化点。'],
  ['填充画面','Fill the frame','缩小主体周围的留白，突出材质和细节，保留重要边缘。']]
- const names=['首页','拍摄模式','实时取景','构图图鉴','后期暗房','视觉分析']
+ const names=['首页','拍摄模式','实时取景','构图图鉴','后期暗房','视觉分析','实验室']
  const desc=['','MODE SELECT','LIVE STUDIO','COMPOSITION STUDIES','PHOTO LAB','VISUAL ANALYSIS']
  let page=0,mode=0,style=-1,side=0,src=null,title='',seed=null,o=initial(),history=[],future=[],tab=0
  let opt={...defaults},dest=4,seq=0,disposed=()=>{},worker=null,busy=null,cv=null
@@ -42,7 +45,7 @@ export function mount(root,sheet,makeWorker,loadCV){
  function stopWorker(){if(worker)worker.terminate();worker=null;if(busy){busy.reject(new Error('已取消'));busy=null}}
  function job(payload){
   const token=seq
-  const local=()=>payload.edit?processPhoto(payload):analyze(payload.d,payload.w,payload.h,payload.opt,payload.seed,payload.mode,false)
+  const local=()=>payload.edit?processPhoto(payload):analyze(payload.d,payload.w,payload.h,payload.opt,payload.seed,payload.mode,!!payload.detail)
   if(!worker)try{worker=makeWorker()}catch{}
   if(!worker)return Promise.resolve().then(local)
   return new Promise((resolve,reject)=>{
@@ -138,7 +141,7 @@ export function mount(root,sheet,makeWorker,loadCV){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${names.map((n,i)=>go(i,n,i===page?'active':'')).join('')}</nav><button class="upload primary" data-file="4">＋ 导入照片</button></header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 2.0　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 3.0　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">构图实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(1,'全部模式 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'浏览构图图鉴　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${picture([1,3,2][i])}${grid(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
@@ -150,7 +153,7 @@ export function mount(root,sheet,makeWorker,loadCV){
  function navigate(p){
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><span>本地处理 · 照片不上传</span><small>Edition 2.0</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><span>本地处理 · 照片不上传</span><small>Edition 3.0</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
     main.innerHTML=home();$('restore').onclick=restore
@@ -162,6 +165,14 @@ export function mount(root,sheet,makeWorker,loadCV){
   if(p===1)main.innerHTML=intro(1,'选择适合当前场景的模式，系统会调整主体占比和构图推荐。')+modesList()+`<p class="quiet">相机需要授权。你也可以在取景器内载入示例或已有照片。</p>`
   if(p===2)live(main)
   if(p===3)main.innerHTML=studies()
+  if(p===6)disposed=labPage(main,{canvas,g,pix,scaled,rules,modes,op,slider,job,source:src,title,initialMode:mode,note,
+    openPhoto(c,name,m,pt){mode=m;reset(c,name,4,pt)},
+    async sample(){
+      await sheetImg.decode()
+      const w=Math.floor(sheetImg.naturalWidth/2),c=canvas(w-4,w-4)
+      g(c).drawImage(sheetImg,w+2,w+2,w-4,w-4,0,0,w-4,w-4)
+      return c
+    }})
   if(p===4||p===5){
    if(!src)main.innerHTML=intro(p,'支持 JPEG、PNG、WebP。所有处理均在此设备完成。')+empty(p)
    else if(p===4)editor(main);else analysis(main)
@@ -215,16 +226,42 @@ function live(main){
  <input type="file" id="takeFile" accept="image/*" capture="environment" hidden><div role="status" id="sourceState">点击开启相机。电脑使用系统拍摄入口时将打开文件选择器。</div>
  <div class="shoot"><div><small id="liveLabel">选择构图</small><div class="row">${styleSelect()}${btn('mirror','留白换侧')}</div></div><button id="shutter" aria-label="开启相机">开启</button><div><small>当前建议</small><div id="advice" role="status">点选画面中的主体</div></div></div>
  <section id="coach" hidden><div><small id="phase"></small><strong id="reason"></strong></div><div id="plans" aria-label="候选取景预览"></div></section><div class="row utilities"><label id="fullRes" hidden><input id="hq" type="checkbox"> 高清拍照</label>${btn("holdAim","锁定构图","outline")}${btn('system','系统拍摄 / 选图')}${btn('relock','重新推荐')}${btn('unseed','自动选主体')}${btn('pair','添加第二主体')}${btn('alt','备选方案')}${btn('analyseLive','分析当前帧')}<button data-sample="4" data-next="2">静物示例</button></div>
+ <div class="modelBar"><select id="liveEngine" aria-label="评价方式"><option value="0">传统算法</option><option value="1">混合增强</option><option value="2">对照实验</option></select><span id="modelState">传统算法独立运行 · 不加载模型</span><button data-go="6" class="link">构图实验室 ↗</button></div>
  <div id="pan" hidden><p>照片练习 · 调整取景后按快门。实拍时换景会自动更新目标。</p>${slider('z','放大',1,2.6,1,.01)}${slider('px','水平',0,1,.5,.01)}${slider('py','垂直',0,1,.5,.01)}</div>
  <details><summary>主体分割与构图说明</summary><div class="row">${params()}</div><p id="why">自动结合亮度与边界色差。点击可用颜色区域生长，复杂背景可切换聚类。若主体丢失，请点选或重新推荐。</p></details></div>`
  const screen=$('screen'),video=$('video'),still=$('still'),welcome=$('welcome')
-  const director=new Director()
+  const director=new Director(),nima=localNima()
+ let result=null,waitingAI=false,round=0
+ function resetModel(){
+   round++;result=null;waitingAI=false
+   $('modelState').textContent=+$('liveEngine').value?'等待稳定主体':'传统算法独立运行 · 不加载模型'
+ }
+ $('liveEngine').onchange=()=>{nima.stop();style=-1;side=0;$('style').value=-1;refresh()}
+ function assess(c,a,base){
+   const engine=+$('liveEngine').value
+   if(!engine||result||waitingAI||nima.busy||hold||style>=0||!a.valid||!base)return
+   const id=round,rows=candidates(a,mode)
+   waitingAI=true;$('modelState').textContent='本地 NIMA 评分中，传统指导继续运行'
+   nima.run(networks(c,rows)).then(out=>{
+     if(dead||round!==id||base!==aim||hold||style>=0)return
+     const scored=applyScores(rows,out),winner=pick(scored,engine===1)
+     result={scored,winner,engine}
+     const fmt=v=>v.toFixed(1)
+     $('modelState').textContent=(engine===1?'混合首选 ':'传统首选 ')+rules[winner.i][0]+' · 传统 / NIMA / 混合　'+scored.map(r=>rules[r.i][0]+' '+[r.classic,r.ai,r.combined].map(fmt).join(' / ')).join('　')
+     if(engine===1&&winner.i!==base.style){
+       aim=null;stableSince=0;streak=0;planKey=''
+     }
+     schedule()
+   }).catch(()=>{if(!dead&&id===round){result={};$('modelState').textContent='模型不可用，本次沿用传统方案'}})
+     .finally(()=>{if(id===round)waitingAI=false;else if(!dead&&!stream)schedule()})
+ }
  $('lookDir').hidden=mode!==1
  $('lookDir').onchange=()=>{side=0;style=-1;$('style').value=-1;refresh()}
  let hold=false,options=[],planKey='',stableSince=0,second=null,adding=false,previewAt=0,wideGuide=false
  function pairOff(){second=null;adding=false;$('pair').textContent='添加第二主体'}
  function release(){hold=false;$('holdAim').textContent='锁定构图';$('holdAim').setAttribute('aria-pressed','false')}
  function resetUI(){
+   resetModel()
    $('cue').hidden=$('coach').hidden=true;$('shutter').classList.remove('ready')
    $('liveLabel').textContent='观察画面';$('advice').textContent='正在分析…'
    planKey='';options=[];stableSince=0
@@ -248,7 +285,7 @@ function live(main){
   stopTracks(stream)
   stream=null;video.srcObject=null;video.hidden=true;clearTimeout(timer)
  }
- const leave=()=>{dead=true;request++;stop()}
+ const leave=()=>{dead=true;request++;nima.stop();stop()}
  const hidden=()=>{if(!dead&&(stream||connecting))close()}
  window.addEventListener('pagehide',hidden)
  disposed=()=>{leave();window.removeEventListener('pagehide',hidden)}
@@ -317,26 +354,28 @@ function live(main){
      return
    }
    if(phase==='reframe'||phase==='new'&&!hold){
+     resetModel()
      aim=null;streak=0;stableSince=0
      if(style<0)side=0
    }
-   const list=aim&&options.length?options:recommend(a,mode),idx=style<0?list[0]:style
+   const list=aim&&options.length?options:recommend(a,mode),idx=style<0?(result?.winner?.i??list[0]):style
    const wide=!!stream&&mode===3&&a.scene.horizon!=null&&(!a.valid||a.subject.area>.36)&&!mark&&!hold&&style<0
-   wideGuide=wide; if(wide)aim=null
+   if(wide&&!wideGuide)resetModel();wideGuide=wide; if(wide)aim=null
    if(a.valid&&!aim&&!wide){
      aim=target(a,idx,mode,side);options=list.slice(0,3)
      aim.reason=second&&!a.pairLost?'按两处选区的整体范围安排取景':style<0?explain(a,idx):rules[idx][2]
 
      if(!stream){
        // 已有照片没有画面外像素。在可通过裁剪达到的位置锁定引导线。
-       const scale=aim.s=Math.max(1,aim.s)
-       const p=a.subject
-       aim.x=clamp(aim.x,Math.max(1-(1-p.x)*scale,(p.x-p.left)*scale),Math.min(p.x*scale,1-(p.right-p.x)*scale))
-       aim.y=clamp(aim.y,Math.max(1-(1-p.y)*scale,(p.y-p.top)*scale),Math.min(p.y*scale,1-(p.bottom-p.y)*scale))
+       const p=a.subject,box=bounds(p,aim)
+       const scale=aim.s=1/box.size
+       aim.x=(p.x-box.x)*scale;aim.y=(p.y-box.y)*scale
        aim.area=p.area*scale*scale
        aim.matrix='translate('+aim.x*w+' '+aim.y*h+') scale('+scale+') translate('+(-p.x*w)+' '+(-p.y*h)+')'
      }
    }
+   if(style<0)assess(c,a,aim)
+   else if(+$('liveEngine').value)$('modelState').textContent='已手选策略，选择自动推荐后恢复评分'
    const key=wide?0:(aim?.style??idx)
    const f=a.scene
    const canGuide=wide||a.valid&&!!aim
@@ -345,6 +384,7 @@ function live(main){
    if(a.pairLost)tip='第二主体不清晰，请重新点选'
    if(!wide&&!a.valid)tip='未找到主体，请点选'
    if(!stream&&zoom===1&&/滑块|垂直取景值/.test(tip))tip='先放大取景'
+   if(!tip&&waitingAI&&+$('liveEngine').value===1)tip='保持机位，比较候选'
    if(!tip&&stream&&(motion>.035||director.drift>.09||director.pending!=null))tip='稍停一下，稳住镜头'
    if(!tip&&canGuide){stableSince||=now;streak++}else{stableSince=0;streak=0}
    const ready=!!stableSince&&(!stream||now-stableSince>330&&streak>=3)
@@ -366,9 +406,8 @@ function live(main){
      for(const b of $$('#plans button')){
        const plan=+b.dataset.plan,t=plan===key?aim:target(a,plan,mode,side)
        const mini=b.querySelector('canvas'),ctx=g(mini)
-       const p=a.subject,z=Math.max(1,Math.min(.98/(p.right-p.left),.98/(p.bottom-p.top),Math.max(1.08,Math.sqrt(t.area/p.area)))),cw=w/z,ch=h/z
-       const x=clamp(p.x*w-t.x*cw,Math.max(0,p.right*w-cw),Math.min(w-cw,p.left*w)),y=clamp(p.y*h-t.y*ch,Math.max(0,p.bottom*h-ch),Math.min(h-ch,p.top*h))
-       mini.width=Math.round(84*w/h);ctx.drawImage(c,x,y,cw,ch,0,0,mini.width,84)
+       const box=bounds(a.subject,t)
+       mini.width=Math.round(84*w/h);ctx.drawImage(c,box.x*w,box.y*h,w*box.size,h*box.size,0,0,mini.width,84)
        b.title='画内裁剪示意 · '+explain(a,plan)
      }
    }
@@ -513,7 +552,7 @@ function nativeCapture(){
  $('holdAim').onclick=()=>{
    if(hold){release();refresh();return}
    if(!aim||!last?.valid)return note('请先点选需要锁定的主体')
-   hold=true;$('holdAim').textContent='解除锁定';$('holdAim').setAttribute('aria-pressed','true');schedule()
+   resetModel();hold=true;$('modelState').textContent='目标已锁定';$('holdAim').textContent='解除锁定';$('holdAim').setAttribute('aria-pressed','true');schedule()
  }
  function choose(i){style=i;side=0;$('style').value=style;refresh()}
  $('plans').onclick=e=>{if(e.target.dataset.plan!=null)choose(+e.target.dataset.plan)}
