@@ -1,7 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bounds,candidates,applyScores,pick,highlights,lapVariance,exportCSV} from '../src/experiment.js'
+import {aestheticOrder,bounds,candidates,applyScores,pick,highlights,lapVariance,exportCSV} from '../src/experiment.js'
 import {analyze} from '../src/vision.js'
+test('取景按候选均值调整，改选有上限',()=>{
+ const rows=[{classic:70},{classic:68}]
+ const out=aestheticOrder(rows,[{mean:4},{mean:4.2}])
+ assert.equal(out[0].classic,68)
+ const gap=aestheticOrder([{classic:90},{classic:50}],[{mean:1},{mean:10}])
+ assert.deepEqual(gap.map(x=>x.priority),[76,64])
+})
 test('混合模式允许改变排序，对照模式坚持传统首选',()=>{
  const rows=[{classic:65},{classic:64},{classic:40}]
  const results=applyScores(rows,[{mean:4},{mean:8},{mean:9}])

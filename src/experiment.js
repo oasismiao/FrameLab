@@ -10,12 +10,26 @@ export function bounds(p,t){
  return {x:clamp(p.x-t.x*size,Math.max(0,p.right-size),Math.min(1-size,p.left)),
    y:clamp(p.y-t.y*size,Math.max(0,p.bottom-size),Math.min(1-size,p.top)),size}
 }
-export function candidates(a,mode){
+export function candidates(a,mode,limit=3){
  if(!a.valid)return []
- return rank(a,mode).slice(0,3).map(row=>{
+ const pool=rank(a,mode).map(row=>{
    const t=placement(a,row.i,mode,row.sign)
    return {...row,t,crop:bounds(a.subject,t),classic:100*clamp(row.value)}
  })
+ const distinct=[]
+ for(const r of pool){
+   const b=r.crop
+   if(distinct.some(({crop:c})=>Math.max(Math.abs(c.x-b.x),Math.abs(c.y-b.y),Math.abs(c.size-b.size))<.035))continue
+   distinct.push(r)
+   if(distinct.length>=limit)break
+ }
+ return distinct
+}
+// 在同一场景内比较候选。只在分数相近时让 NIMA 改变首选，避免放大细小噪声。
+export function aestheticOrder(rows,outputs){
+ const scored=applyScores(rows,outputs)
+ const mean=scored.reduce((v,r)=>v+r.ai,0)/scored.length
+ return scored.map(r=>({...r,priority:r.classic+Math.max(-14,Math.min(14,3*(r.ai-mean)))})).sort((a,b)=>b.priority-a.priority)
 }
 export function applyScores(rows,predictions,alpha=.3){
  return rows.map((r,i)=>{

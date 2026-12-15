@@ -7,7 +7,7 @@ const css=await read('src/style.css')+'\n'+await read('src/camera.css')
 const image=(await readFile('public/plates.jpg')).toString('base64')
 const credits=JSON.parse(await read('src/credits.json'))
 const works=await Promise.all(credits.map(async (c,i)=>({...c,src:'data:image/jpeg;base64,'+(await readFile('public/studies/'+i+'.jpg')).toString('base64')})))
-const cv=await js('director')+'\n'+await js('vision')+'\n'+await js('edit')
+const cv=await js('detectors')+'\n'+await js('people')+'\n'+await js('director')+'\n'+await js('vision')+'\n'+await js('edit')
 const worker=cv+'\n'+await js('worker')
 const program=await js('camera')+'\n'+cv+'\n'+await js('aesthetic')+'\n'+await js('experiment')+'\n'+await js('lab')+'\n'+await js('app')+'\n'+
  `function embeddedNima(){return document.getElementById('inference').textContent}
@@ -16,7 +16,7 @@ const program=await js('camera')+'\n'+cv+'\n'+await js('aesthetic')+'\n'+await j
 new Function(program)
 new Function(worker)
 const payload=await bundle()
-const legal=(await Promise.all(['ATTRIBUTION.md','vendor/idealo.txt','vendor/ort-license.txt'].map(read))).join('\n\n')
+const legal=(await Promise.all(['ATTRIBUTION.md','vendor/idealo.txt','vendor/ort-license.txt','vendor/detectors-license.txt'].map(read))).join('\n\n')
 if(/<\/script/i.test(payload+legal+program))throw Error('Unexpected embedded closing tag')
 const html=(await read('index.html')).replace('<link rel="stylesheet" href="./src/style.css">',()=>'<style>'+css+'</style>').replace(/<script type="module".*?<\/script>/,()=>'<script type="text/plain" id="legal">'+legal+'</script><script type="text/plain" id="inference">'+payload+'</script><script>\n"use strict";\n'+program+'\n</script>')
 await writeFile('dist/index.html',html)

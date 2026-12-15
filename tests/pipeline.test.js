@@ -18,7 +18,8 @@ test('矩形分割、轮廓、重心、目标锁定和交并比',()=>{
  assert.ok(a.valid&&p.path.endsWith('Z'))
  assert.ok(Math.abs(p.area-3000/(w*h))<.02)
  assert.ok(Math.abs(p.x-45/w)<.01)
- assert.equal(recommend(a,4).length,12)
+ const available=recommend(a,4)
+ assert.ok(available.length>0&&available.length<12&&!available.includes(4))
  for(let i=0;i<12;i++){
   const t=target(a,i,4);assert.ok(t.x>0&&t.x<1&&t.y>0&&t.y<1&&t.s>0)
  }

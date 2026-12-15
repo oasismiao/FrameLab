@@ -1,3 +1,4 @@
+import {detectPerson} from './people.js'
 import {describe,rank,placement} from './director.js'
 // FrameLab · 课堂算法与构图决策。无网络依赖，分析像素均来自当前帧。
 // 坐标在内部使用像素，返回的重心、目标点和面积是 0..1 的归一化量。
@@ -244,6 +245,18 @@ export function analyze(d,w,h,opt={},seed=null,mode=0,detail=true){
     }
     if(!seed&&method!=='局部对比')mask=morph(morph(morph(morph(mask,w,h,true),w,h,false),w,h,false),w,h,true)
   }
+  // 自动选人只在自动/人像、自动分割且未指定第二主体时启用。显式选点不被无关人脸覆盖。
+  const portraitScan=(mode===0||mode===1)&&o.method==='auto'&&!opt.second&&!opt.paint
+  const person=portraitScan?(Object.hasOwn(opt,'personHint')?opt.personHint:detectPerson(gray,w,h,mode,seed)):null
+  if(person){
+    const f=person,face=f.kind==='face'
+    const l=clamp(f.x-f.width*(face?.62:.5)),r=clamp(f.x+f.width*(face?.62:.5))
+    const u=clamp(f.y-f.height*(face?.75:.5)),b=clamp(f.y+f.height*(face?.60:.5))
+    // 检测框不是像素级人体掩码。取景以头部或行人框为准，不把背景误当成人物。
+    mask.fill(0)
+    for(let y=Math.floor(u*h);y<Math.ceil(b*h);y++)mask.fill(255,y*w+Math.floor(l*w),y*w+Math.ceil(r*w))
+    method=face?'Haar 人脸框':'HOG 行人框'
+  }
   let pairLost=false
   if(seed&&opt.second){
     const other=segment(d,soft,g,w,h,t,opt.second,o.tol,'grow',mode)
@@ -262,13 +275,14 @@ export function analyze(d,w,h,opt={},seed=null,mode=0,detail=true){
   const valid=subject.area>(method==='局部对比'?.00018:.002)&&subject.area<.94&&!!subject.path
   const horizon=lines.find(p=>Math.abs(p.deg-90)<=16)
   const scene=describe(d,gray,out,mask,w,h,lines)
+  scene.person=person;scene.portrait=mode===1||!!person;scene.gaze=person?.gaze||0
   return {pairLost,scene,w,h,mask,subject,valid,lines,horizon,t,method,noise:edgeCount/Math.max(1,bg),side:l<r?1:-1,
     ...(detail?{gray,soft,grad:Uint8ClampedArray.from(g),edge:out,binary:soft.map(v=>v>t?255:0)}:{})}
 }
 
 export function recommend(a,mode=0){return rank(a,mode).map(row=>row.i)}
 export function target(a,style=0,mode=0,side=0){
- return placement(a,style,mode,side||rank(a,mode).find(row=>row.i===style).sign)
+ return placement(a,style,mode,side||rank(a,mode).find(row=>row.i===style)?.sign||1)
 }
 export function match(p,t){
   const pos=Math.hypot(t.x-p.x,t.y-p.y),ratio=p.area/Math.max(.0001,t.area)

@@ -1,7 +1,7 @@
 import {glyph,windowBox,translatePoint,sceneAngle,cameraTemplate} from './camera.js'
 import {labPage} from './lab.js'
 import {localNima} from './aesthetic.js'
-import {candidates,pick,applyScores,networks,bounds} from './experiment.js'
+import {candidates,aestheticOrder,networks,bounds} from './experiment.js'
 import {Director,ShotReadiness,explain,instruction} from './director.js'
 import {analyze,clamp,defaults,target,recommend,shape,follow} from './vision.js'
 import {autoTone,curve,geometry,looks,controls,grade,initial,processPhoto} from './edit.js'
@@ -130,6 +130,7 @@ export function mount(root,sheet,makeWorker,works){
    if(id!==importSeq)return
    let max=Math.min(8192,Math.sqrt(16000000/(img.width*img.height))*Math.max(img.width,img.height))
    const c=scaled(img,max)
+   if(p===2){style=-1;side=0}
    reset(c,isShot?'系统相机':file.name,p)
    if(isShot)note('照片已载入 · 可保存原片或调整后导出')
    if(c.width<img.width)note('大图已按设备内存限制缩至 '+c.width+' × '+c.height)
@@ -145,7 +146,7 @@ export function mount(root,sheet,makeWorker,works){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${[0,2,3,4,6].map(i=>go(i,names[i],i===page?'active':'')).join('')}</nav>${page===2?'<span class="studioMark">CAMERA　/　04</span>':'<button class="upload primary" data-file="4">＋ 导入照片</button>'}</header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.5　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.6　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(2,'进入智能拍摄 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'进入构图学堂　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${studyPhoto(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
@@ -215,7 +216,7 @@ export function mount(root,sheet,makeWorker,works){
   if(p===6&&liveSnapshot)try{frameSource=liveSnapshot()}catch{note('当前帧不可用，请等待画面恢复');return}
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.5</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.6</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
     main.innerHTML=home();$('restore').onclick=restore
@@ -332,6 +333,57 @@ function live(main){
      $('tapRing').hidden=true
    }
  }
+ // 人物检测单独限频运行，取景跟踪无需等待多尺度扫描。
+ let detector=null,scanning=false,personHint=null,scanAt=0,misses=0,scanError=false
+ let evidenceLostAt=null,scanDone=false
+ function forgetPerson(){
+   detector?.terminate();detector=null;scanning=false;scanDone=false;scanError=false
+   personHint=null;scanAt=0;misses=0;evidenceLostAt=null
+ }
+ function scan(d,w,h){
+   if(scanning||scanError||performance.now()<scanAt||mode>1||second||opt.method!=='auto')return
+   try{
+     detector??=makeWorker()
+     const active=detector
+     scanning=true
+     const failed=()=>{if(active!==detector)return;scanError=true;scanning=false;scanDone=true;active.terminate();detector=null;personHint=null}
+     active.onerror=failed
+     active.onmessage=({data})=>{
+       if(dead||active!==detector)return
+       if(data.error)return failed()
+       scanDone=true;scanning=false;scanAt=performance.now()+550
+       if(data.person){
+         const fresh=data.person
+         if(personHint?.kind===fresh.kind&&Math.hypot(personHint.x-fresh.x,personHint.y-fresh.y)<.08){
+           for(const key of ['x','y','width','height','eye'])fresh[key]=.4*personHint[key]+.6*fresh[key]
+           if(!fresh.gaze)fresh.gaze=personHint.gaze
+         }
+         personHint=fresh;misses=0
+       }else if(++misses>=2)personHint=null
+     }
+     active.postMessage({detect:true,d,w,h,seed:mark,mode})
+   }catch{scanError=true;scanDone=true;scanning=false}
+ }
+ function portraitName(a,i){
+   const names={0:'三分人像',1:'居中人像',2:a.scene.gaze?'视线留白':'环境人像',6:'黄金点人像',11:'近景特写'}
+   return a.scene.portrait&&names[i]||rules[i][0]
+ }
+ function showEvidence(a){
+   const f=a.scene,p=f.person
+   const status=[]
+   if(p)status.push(p.kind==='face'?(f.gaze?'人脸 · 朝'+(f.gaze<0?'左':'右'):'已检测到人脸'):'已检测到行人')
+   else if(mode===1)status.push(mark?'已点选人物':scanError?'请点选人物':stream&&!scanDone?'正在检测人物':'未检测到人物，请点选')
+   if(preferences.ai){
+     if(style>=0)status.push('手选构图')
+     else if(waitingAI)status.push('NIMA 评分中')
+     else if(result)status.push('NIMA '+result.scored.length+' 幅 · '+(result.scored.length===1?'仅一幅可用':result.changed?'已改选':'保留首选'))
+   }
+   const label=$('evidence')
+   label.hidden=!status.length
+   label.textContent=status.join('　')
+ }
+
+
  function syncMode(){
    for(const b of $$('#modePick button'))b.setAttribute('aria-pressed',String(+b.dataset.scene===mode))
    $('gazeRow').hidden=mode!==1
@@ -350,12 +402,13 @@ function live(main){
  }
  function assess(c,a,base){
    if(!preferences.ai||result||waitingAI||nima.busy||style>=0||!a.valid||!base)return
-   const id=round,rows=candidates(a,mode)
+   const id=round,rows=candidates(a,mode,6)
    waitingAI=true;aiBadge()
    nima.run(networks(c,rows)).then(out=>{
      if(dead||round!==id||base!==aim||style>=0)return
-     const scored=applyScores(rows,out),winner=pick(scored,true)
-     result={winner}
+     const scored=aestheticOrder(rows,out),winner=scored[0]
+     result={winner,scored,changed:winner.i!==rows[0].i}
+     options=scored.map(r=>r.i);planKey=''
      if(winner.i!==base.style){
        aim=stream?{...target(a,winner.i,mode,side),reason:explain(a,winner.i)}:null;stableSince=0;streak=0;planKey=''
      }
@@ -371,7 +424,7 @@ function live(main){
  $('lookDir').onchange=()=>{side=0;style=-1;$('style').value=-1;refresh()}
  function pairOff(){second=null;adding=false;$('pair').textContent='添加第二主体'}
  function resetUI(){
-   shotReady.reset()
+   $('evidence').hidden=true;shotReady.reset()
    resetModel();bufferedCue='';bufferedAt=0;settledAngle=null
    $('cue').hidden=$('coach').hidden=$('reframeTools').hidden=$('level').hidden=true
    $('shutter').classList.remove('ready')
@@ -380,6 +433,7 @@ function live(main){
    planKey='';options=[];stableSince=0;$('fitPlan').disabled=true
  }
  function drop(){
+   forgetPerson()
    pairOff();resetModel()
    aim=null;streak=0;previous=null;mark=null;stableSince=0
    if(style<0)side=0
@@ -432,14 +486,21 @@ function live(main){
    stopTracks(stream)
    stream=null;video.srcObject=null;video.hidden=true;clearTimeout(timer)
  }
- const leave=()=>{dead=true;request++;liveSnapshot=null;observer.disconnect();clearTimeout(ringTimer);nima.stop();stop()}
+ const leave=()=>{dead=true;forgetPerson();request++;liveSnapshot=null;observer.disconnect();clearTimeout(ringTimer);nima.stop();stop()}
  const hidden=()=>{if(!dead&&(stream||connecting))close()}
  window.addEventListener('pagehide',hidden)
  disposed=()=>{leave();window.removeEventListener('pagehide',hidden)}
  function clear(){
+   forgetPerson()
    aim=last=previous=null;streak=0;rev++;$('marks').replaceChildren();director.reset();wideGuide=false;resetUI()
  }
- function liveGuide(i){return current===still&&src?.lesson===i&&zoom===1&&!ratio?photoGuide(i):grid(i)}
+ function liveGuide(i){
+   if(current===still&&src?.lesson===i&&zoom===1&&!ratio)return photoGuide(i)
+   const vp=last?.scene.vp
+   if(i!==4||!vp)return grid(i)
+   const edge=ray=>100*(ray.x+.1*ray.dx)
+   return '<svg class="overlay guides" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M'+edge(vp.left)+' 100 L'+vp.x*100+' '+vp.y*100+' L'+edge(vp.right)+' 100"/></svg>'
+ }
  function redraw(){
    if(!last)return
    renderLevel(last)
@@ -465,11 +526,16 @@ function live(main){
    if(current===video&&video.readyState<2){schedule(100);return}
    const c=frame(288),d=pix(c),w=c.width,h=c.height
    if(current===video&&previous){
+     if(personHint){
+       const xy=follow(previous,d,w,h,personHint)
+       personHint={...personHint,x:xy.x,y:xy.y,eye:personHint.eye+xy.y-personHint.y}
+     }
      if(mark)mark=follow(previous,d,w,h,mark)
      if(second)second=follow(previous,d,w,h,second)
    }
    previous=d
-   const a=await job({d,w,h,opt:{...opt,second},seed:actualSeed(mark),mode})
+   if(stream)scan(d,w,h)
+   const a=await job({d,w,h,opt:{...opt,second,...(stream?{personHint}: {})},seed:actualSeed(mark),mode})
    if(dead||v!==rev)return
    if(last&&(last.w!==w||last.h!==h)){clear();pairOff();mark=null;showLive(current);return}
    if(stream&&last?.valid&&a.valid&&a.w===last.w&&a.h===last.h){
@@ -481,8 +547,15 @@ function live(main){
        if(diff/a.mask.length<.003){a.subject=p;a.mask=last.mask}
      }
    }
-   a.scene.gaze=mode===1?+$('lookDir').value:0
+   a.scene.gaze=(mode===1?+$('lookDir').value:0)||a.scene.gaze
    const now=performance.now()
+   const personChanged=last&&a.scene.person?.kind!==last.scene.person?.kind
+   const unsupported=style<0&&aim&&[3,4,7,8,10].includes(aim.style)&&!recommend(a,mode).includes(aim.style)
+   if(unsupported)evidenceLostAt??=now;else evidenceLostAt=null
+   if(stream&&style<0&&(personChanged||evidenceLostAt!=null&&now-evidenceLostAt>700)){
+     // 只在检测类型改变或结构证据持续消失时更新，普通移动沿用原空间锚点。
+     director.reset();resetModel();aim=null;options=[];evidenceLostAt=null;planKey=''
+   }
    const phase=stream?director.step(a,now,d):'still'
    const motion=last&&a.valid&&last.valid?Math.hypot(last.subject.x-a.subject.x,last.subject.y-a.subject.y):0
    last=a
@@ -496,11 +569,12 @@ function live(main){
      aim=null;streak=0;stableSince=0
      if(style<0)side=0
    }
-   const list=aim&&options.length?options:recommend(a,mode),idx=style<0?(result?.winner?.i??list[0]):style
+   const list=aim&&options.length?options:candidates(a,mode,6).map(row=>row.i)
+   const idx=style<0?(result?.winner?.i??list[0]??0):style
    const wide=!!stream&&!aim&&mode===3&&a.scene.horizon!=null&&(!a.valid||a.subject.area>.36)&&!mark&&style<0
    if(wide&&!wideGuide)resetModel();wideGuide=wide; 
    if(a.valid&&!aim&&!wide){
-     aim=target(a,idx,mode,side);options=list.slice(0,3)
+     aim=target(a,idx,mode,side);options=result?.scored.map(r=>r.i)??list
      aim.reason=second&&!a.pairLost?'按两处选区的整体范围安排取景':style<0?explain(a,idx):rules[idx][2]
 
      if(!stream){
@@ -513,6 +587,7 @@ function live(main){
      }
    }
    if(style<0)assess(c,a,aim)
+   showEvidence(a)
    const key=wide?0:(aim?.style??idx)
    const f=a.scene
    const canGuide=wide||a.valid&&!!aim
@@ -542,16 +617,18 @@ function live(main){
    $('fitPlan').disabled=!canGuide||!aim||ready
    $('reframeTools').hidden=!aim||!a.valid
    $('mirror').hidden=!aim||[1,4,5,7,11].includes(aim.style)
-   $('liveLabel').textContent=wide?'地平线 · 推荐':!canGuide?'观察画面':rules[key][0]+(style<0?' · 推荐':' · 已选')
+   $('liveLabel').textContent=wide?'地平线 · 推荐':!canGuide?'观察画面':portraitName(a,key)+(style<0?' · 推荐':' · 已选')
    $('coach').hidden=false
    $('phase').textContent=!canGuide?'寻找主体':ready?(stream?'推荐拍摄':'取景已就绪'):waitingAI?'比较方案':preferences.ai&&style<0?'美学增强':'取景指导'
-   $('reason').textContent=wide?(f.skyDetail?'上方细节丰富，地平线靠下':'下方细节丰富，地平线靠上'):!canGuide?'点选主体可减少自动选区跳动':aim.reason
+   $('reason').textContent=wide?(f.skyDetail?'上方细节丰富，地平线靠下':'下方细节丰富，地平线靠上'):!canGuide?'点选主体可减少自动选区跳动':style===4&&!f.vp?'手动参考，未检测到可靠引导线':aim.reason
    $('why').textContent=(a.valid?'主体占比 '+fmt(a.subject.area)+' · ':'')+'左右明暗相似度 '+fmt(f.mirror)+' · 高亮占比 '+fmt(f.bright)+(f.horizon!=null?' · 水平候选偏角 '+f.angle+'°':'')+'。实线为当前边界，虚线为目标参考。'
-   const menu=canGuide&&!wide?[key,...options.filter(i=>i!==key)].slice(0,3):[]
-   const nextKey=menu.join(',')+'|'+style
+   const eligible=stream&&canGuide?recommend(a,mode):list
+   const menu=canGuide&&!wide?[key,...options.filter(i=>i!==key&&eligible.includes(i))]:[]
+   const nextKey=menu.join(',')+'|'+style+'|'+!!a.scene.portrait+'|'+a.scene.gaze
    if(nextKey!==planKey){
      planKey=nextKey
-     $('plans').innerHTML=menu.map((i,j)=>'<button data-plan="'+i+'" class="'+(j?'':'chosen')+'" aria-pressed="'+(!j)+'"><canvas width="126" height="84"></canvas><span>'+rules[i][0]+'</span></button>').join('')
+     $('plans').classList.toggle('more',menu.length>3);$('plans').style.setProperty('--plans',Math.max(1,menu.length));$('plans').scrollLeft=0
+     $('plans').innerHTML=menu.map((i,j)=>'<button data-plan="'+i+'" class="'+(j?'':'chosen')+'" aria-pressed="'+(!j)+'"><canvas width="126" height="84"></canvas><span>'+portraitName(a,i)+'</span></button>').join('')
    }
 
    if(now-previewAt>450||!stream||$('plans').firstElementChild?.title===''){
@@ -561,7 +638,9 @@ function live(main){
        const mini=b.querySelector('canvas'),ctx=g(mini)
        const box=bounds(a.subject,t)
        mini.width=Math.round(84*w/h);ctx.drawImage(c,box.x*w,box.y*h,w*box.size,h*box.size,0,0,mini.width,84)
-       b.title='画内裁剪示意 · '+explain(a,plan)
+       const scored=result?.scored.find(row=>row.i===plan)
+       b.title=(scored?'NIMA '+scored.ai.toFixed(1)+' · ':'')+explain(a,plan)
+       b.querySelector('span').textContent=portraitName(a,plan)+(scored?' '+scored.ai.toFixed(1):'')
      }
    }
    redraw()
@@ -704,7 +783,7 @@ function nativeCapture(){
  $('flip').onclick=()=>{if(stream)facing=facing==='environment'?'user':'environment';start()}
  $('modePick').onclick=e=>{
    const b=e.target.closest('[data-scene]')
-   if(!b||mode===+b.dataset.scene)return
+   if(!b||mode===+b.dataset.scene&&style<0)return
    mode=+b.dataset.scene;syncMode();style=-1;side=0;$('style').value=-1;refresh()
  }
  $('style').onchange=e=>{style=+e.target.value;side=0;refresh()}

@@ -11,7 +11,7 @@ export default {plugins:[{
  },
  async generateBundle(){
    this.emitFile({type:'asset',fileName:'vendor/inference.js',source:await bundle()})
-   for(const f of ['ATTRIBUTION.md','vendor/idealo.txt','vendor/ort-license.txt']){
+   for(const f of ['ATTRIBUTION.md','vendor/idealo.txt','vendor/ort-license.txt','vendor/detectors-license.txt']){
      this.emitFile({type:'asset',fileName:f,source:await readFile(f)})
    }
  }

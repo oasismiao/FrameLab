@@ -14,7 +14,7 @@ function scene(dx=0,dy=0,subject=95,gain=0,scale=1,angle=0){
    const fg=x>=subject&&x<subject+40&&y>62&&y<118
    data[i]=fg?235:level;data[i+1]=fg?12:level;data[i+2]=fg?19:level;data[i+3]=255
  }
- const a=analyze(data,w,h)
+ const a=analyze(data,w,h,{personHint:null})
  a.valid=true;a.mask.fill(0);a.subject={x:(subject+20)/w,y:.5,left:subject/w,right:(subject+40)/w,top:.34,bottom:.66}
  return [a,data]
 }

@@ -1,6 +1,109 @@
 // 取景决策。所有坐标归一化，场景描述符和测光不依赖某个分割结果。
 const unit=x=>Math.max(0,Math.min(1,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+// 检查线段实际经过的连续边缘。霍夫直线的无限延长线相交不会单独触发推荐。
+function structureEvidence(gray,edges,w,h,lines){
+ const slants=[]
+ for(const l of lines){
+   if(Math.abs(l.deg-90)<20||Math.abs(l.a)>.96)continue
+   const span=Math.max(w,h),count=36
+   let supported=0,runs=0,run=0
+   for(let i=0;i<count;i++){
+     const y=Math.round((i+.5)*h/count),x=Math.round((l.rho-y*l.b)/l.a)
+     let yes=false
+     if(x>2&&x<w-3&&y>2&&y<h-3){
+       for(let j=-2;j<=2&&!yes;j++)for(let k=-2;k<=2;k++){
+         const at=(y+j)*w+x+k
+         if(!edges[at])continue
+         const u=gray[at+1]-gray[at-1],v=gray[at+w]-gray[at-w]
+         if(Math.abs(u*l.a+v*l.b)>.94*Math.hypot(u,v)){yes=true;break}
+       }
+     }
+     supported+=+yes;run=yes?run+1:0;runs=Math.max(runs,run)
+   }
+   if(runs>=9&&supported>=13&&l.votes>span*.19)slants.push(l)
+ }
+ // 从画面下部实测两条路缘。每条都需向上连续收敛，并且左右两边的亮度跳变方向相反。
+ const rays=[[],[]]
+ const probe=(x,y)=>gray[Math.round(y*h)*w+Math.round(x*w)]
+ for(const side of [-1,1]){
+   const hits=rays[side>0?1:0]
+   for(let base=4;base<=96;base+=2)for(let slope=.36;slope<=1.55;slope+=.04){
+     const x=base/100,dx=slope*side
+     let pos=0,neg=0,near=0,far=0,aligned=0
+     for(let j=0;j<20;j++){
+       const v=.58+.02*j,u=x+(v-.9)*dx
+       if(u<.035||u>.965)continue
+       const diff=probe(u+.022,v)-probe(u-.022,v)
+       if(Math.abs(diff)<27)continue
+       // 路缘附近还需有方向相符的真实梯度，避免把一整片明暗分区当成透视线。
+       const at=Math.round(v*h)*w+Math.round(u*w),slopePx=dx*w/h
+       for(let k=at-Math.floor(w*.022);k<=at+Math.floor(w*.022);k++){
+         const gx=gray[k+1]-gray[k-1],gy=gray[k+w]-gray[k-w]
+         if(gx*diff>0&&Math.abs(gx)>12&&Math.abs(gy+slopePx*gx)<Math.abs(gx)*.55){aligned++;break}
+       }
+       if(diff>0)pos++;else neg++
+       if(j<7)far++
+       if(j>=14)near++
+     }
+     const strength=Math.max(pos,neg)
+     if(strength>=13&&far>=3&&near>=3&&aligned>=8)hits.push({x,dx,strength,polarity:Math.sign(pos-neg)})
+   }
+   hits.sort((a,b)=>b.strength-a.strength);hits.length=Math.min(hits.length,40)
+ }
+ let vp=null
+ for(const left of rays[0])for(const right of rays[1]){
+   if(left.polarity===right.polarity||right.x-left.x<.28)continue
+   const y=.9-(right.x-left.x)/(right.dx-left.dx),x=left.x+left.dx*(y-.9)
+   if(y<.23||y>.70||x<.17||x>.83||Math.min(-left.dx,right.dx)<.42*Math.max(-left.dx,right.dx))continue
+   let support=0,visible=0
+   for(let j=1;j<=14;j++){
+     const v=y+(.94-y)*j/14
+     const l=x+left.dx*(v-y),r=x+right.dx*(v-y)
+     if(l<.04||r>.96)continue
+     const inner=probe((l+r)*.5,v),outerL=probe(l-.036,v),outerR=probe(r+.036,v)
+     if((inner-outerL)*left.polarity>18&&(inner-outerR)*left.polarity>18)support++
+     visible++
+   }
+   if(visible<10||support<visible*.76)continue
+   const quality=support+left.strength+right.strength
+   if(quality>=44&&(!vp||quality>vp.quality))vp={x,y,quality,left,right,support,visible}
+ }
+ let triangle=false
+ for(const l of lines)for(const r of lines){
+   if(l.a*r.a>=0||Math.abs(l.a)>.96||Math.abs(l.a)<.43||Math.min(l.votes,r.votes)<.36*h)continue
+   const det=l.a*r.b-r.a*l.b
+   const x=(l.rho*r.b-r.rho*l.b)/det/w,y=(l.a*r.rho-r.a*l.rho)/det/h
+   if(y>.03&&y<.465&&x>.18&&x<.82&&Math.abs(l.a+r.a)<.20)triangle=true
+ }
+ // 重复的窗格等结构应在多个行列上呈现相同间隔。
+ function repeated(horizontal){
+   const len=horizontal?w:h,span=horizontal?h:w,peaks=[]
+   for(let u=3;u<len-3;u++){
+     let count=0
+     for(let v=1;v<span-1;v++){
+       const k=horizontal?v*w+u:u*w+v,step=horizontal?1:w
+       if(Math.abs(gray[k+step]-gray[k-step])>33)count++
+     }
+     if(count>span*.19){
+       const prev=peaks.at(-1)
+       if(prev&&u-prev.end<.04*len)prev.end=u
+       else peaks.push({start:u,end:u})
+     }
+   }
+   if(peaks.length<5||peaks.length>15)return false
+   const centers=peaks.map(p=>(p.start+p.end)*.5)
+   for(let i=0;i+5<centers.length;i++){
+     const d=centers[i+2]-centers[i]
+     if(d>len*.12&&[1,2,3].every(j=>Math.abs(centers[i+j+2]-centers[i+j]-d)<len*.03))return true
+   }
+   return false
+ }
+ const repeat=repeated(true)||repeated(false)
+ return {vp:triangle||repeat?null:vp,triangle:triangle&&!repeat,diagonal:slants.length,repeat}
+}
+
+
 export function describe(d,y,edge,mask,w,h,lines){
  const grid=new Float32Array(12*8*3),counts=new Uint32Array(96),hist=new Float32Array(24)
  let foregroundBlack=0,ambientClips=0,symmetry=0,focus=0,bright=0,dark=0,sum=0,sq=0,total=0,fg=0,n=0,color=[0,0,0]
@@ -29,17 +132,10 @@ export function describe(d,y,edge,mask,w,h,lines){
  const mirror=unit(1-symmetry/total/(spread*1.24+1))*unit(spread/28)
  const clutter=weight.map((v,i)=>v/Math.max(total*.08,count[i]))
  const horizon=lines.find(l=>Math.abs(l.deg-90)<=12&&l.votes>w*.34&&Math.abs((l.rho-l.a*w/2)/l.b/h-.5)<.39)
- const diagonal=lines.filter(l=>Math.abs(l.deg%90-45)<28&&l.votes>Math.min(w,h)*.22)
- let vp=null
- for(const a of diagonal)for(const b of diagonal){
-   const det=a.a*b.b-b.a*a.b
-   if(a.a*b.a>=0||Math.abs(det)<.32)continue
-   const x=(a.rho*b.b-b.rho*a.b)/det/w,y=(a.a*b.rho-b.a*a.rho)/det/h
-   if(x>.1&&x<.9&&y>.1&&y<.9&&!vp)vp={x,y}
- }
+ const structure=structureEvidence(y,edge,w,h,lines)
  const angle=horizon?horizon.deg-90:0
  return {grid,hist,clutter,mirror,mean,spread,focus:focus/total,bright:bright/total,dark:dark/total,
-   foregroundBlack:foregroundBlack/Math.max(n,1),ambientClips:ambientClips/Math.max(1,total-n),color:color.map(v=>v/Math.max(n,1)),light:n?fg/n:mean,diagonal:diagonal.length,vp,angle,
+   foregroundBlack:foregroundBlack/Math.max(n,1),ambientClips:ambientClips/Math.max(1,total-n),color:color.map(v=>v/Math.max(n,1)),light:n?fg/n:mean,...structure,angle,
    horizon:horizon?(horizon.rho-horizon.a*w/2)/horizon.b/h:null,
    skyDetail:edgeBands[0]>edgeBands[2]*1.1,layer:Math.abs(bands[0]-bands[2])*3/total}
 }
@@ -80,6 +176,7 @@ export function cropScore(a,t){
 export function rank(a,mode=0){
  const p=a.subject,f=a.scene
  const {mirror,clutter,vp,diagonal,horizon,layer}=f
+ const portrait=mode===1||!!f.person
  const gap=clutter[0]-clutter[1],quiet=1-unit(Math.min(...clutter)*2)
  const center=unit(1-Math.abs(p.x-.5)*4)
  const balance=unit(1-Math.abs(gap)*3)
@@ -101,9 +198,30 @@ export function rank(a,mode=0){
    mode===3&&flat?.39+.37*unit(layer/90):0,
    0,0,.08+.58*unit((size-.15)*2.2)+.11*wide+.09*(mode===4)-.18*tight
  ]
+ // 结构证据是候选的准入条件。模板库仍可用于手动练习。
+ const allowed=new Set([0,1,2,6])
+ if(portrait){
+   const face=f.person?.kind==='face',body=f.person?.kind==='body'
+   scores[0]=.52+.14*(1-center)+.09*body
+   scores[1]=.34+.38*center+.07*balance+.07*face
+   scores[2]=.17+.17*freeSpace+.19*quiet+.12*body
+   scores[6]=.40+.14*balance+.10*face
+   scores[11]=.20+.31*unit(size*3)+.22*face-.18*tight
+   if(!body&&size>.055)allowed.add(11)
+ }else{
+   if(diagonal){allowed.add(3);scores[3]+=.06}
+   if(vp&&vp.quality>=44){allowed.add(4);scores[4]=.90+.06*(mode===2)}
+   if(f.triangle){allowed.add(7);scores[7]=.98}
+   if(f.repeat){allowed.add(10);scores[10]=.97}
+   if(flat&&layer>42&&mode===3)allowed.add(8)
+   if(size>.23||mode===4&&size>.09)allowed.add(11)
+   if(!f.repeat&&size<.055&&quiet>.32)scores[2]+=.40
+   if(mode===4&&size>.16)scores[11]+=.30
+   if(mirror<.42&&center<.53)scores[1]-=.18
+ }
  // 两侧都计算位置代价。留白优先选安静的一侧，常规构图平衡视觉重量。
- if(mode===1&&f.gaze){
-   scores[2]+=.29;scores[0]+=.17;scores[1]-=.27
+ if(portrait&&f.gaze){
+   scores[2]+=.38;scores[0]+=.10;scores[1]-=.27
  }
  const rows=scores.map((score,i)=>{
    const options=[-1,1].map(sign=>{
@@ -112,9 +230,9 @@ export function rank(a,mode=0){
      const context=i===2?unit(Math.abs(gap)*5)*(sign*gap<0?.14:-.14):-.10*sign*gap
      const terms=[score,context,-cost,cropScore(a,dest),f.gaze&&[0,2,6].includes(i)?-.27*sign*f.gaze:0];return {sign,terms,value:terms.reduce((a,b)=>a+b,0)}
    }).sort((a,b)=>b.value-a.value)
-   return {i,...options[0]}
+   return {i,eligible:allowed.has(i),...options[0]}
  })
- return rows.sort((a,b)=>b.value-a.value)
+ return rows.filter(row=>row.eligible).sort((a,b)=>b.value-a.value)
 }
 export function placement(a,i,mode,sign){
  const p=a.subject,f=a.scene
@@ -124,12 +242,18 @@ export function placement(a,i,mode,sign){
  if(i===0||i===6||i===2){
    y=mode===1?.51:mode===3?(f.skyDetail?.66:.4):p.y<.39?.36:p.y>.61?.64:.5
  }
- const base=[.22,.31,.15,.13,.29][mode]
+ const portrait=f.portrait||mode===1,face=f.person?.kind==='face'
+ const base=portrait?(face?.17:f.person?.kind==='body'?.18:.28):[.22,.31,.15,.13,.29][mode]
  const context=unit((f.clutter[0]+f.clutter[1])*.9)
- const desired=i===11?.58:i===2?.115:base*(.83+.48*context)
+ const desired=portrait?base*([1,.92,.64,1,1,1,1.26,1,1,1,1,2.22][i]):i===11?.58:i===2?.115:base*(.83+.48*context)
  let s=Math.max(.62,Math.min(mode===3?1.22:1.65,Math.sqrt(desired/Math.max(.001,p.area))))
  if(Math.abs(s-1)<.135)s=1
  s=Math.min(s,.93/Math.max(.001,p.right-p.left),.93/Math.max(.001,p.bottom-p.top))
+ if(portrait&&[0,1,2,6,11].includes(i)){
+   const eye=f.person?.eye??p.top+(p.bottom-p.top)*.27
+   const line=i===6?.382:i===11?.40:i===1?.36:1/3
+   y=line+(p.y-eye)*s
+ }
  x=Math.min(.965-s*(p.right-p.x),Math.max(x,.035+s*(p.x-p.left)))
  y=Math.min(.965-s*(p.bottom-p.y),Math.max(y,.035+s*(p.y-p.top)))
  return {x,y,s,area:p.area*s*s,style:i,source:p,sign,
@@ -138,14 +262,21 @@ export function placement(a,i,mode,sign){
 export function explain(a,i){
  const f=a.scene
  if(f.gaze&&[0,2,6].includes(i))return '人物朝'+(f.gaze===1?'右':'左')+'，在视线前方留出空间'
+ if(f.portrait){
+   if(i===11)return '收紧取景，保留发顶和下巴的空间'
+   if(i===2)return '人物放在一侧，另一侧交代环境'
+   if(i===0)return f.person?.kind==='body'?'保留脚下空间，用三分线安排人物':'眼线靠近上三分线，给头顶留出空间'
+   if(i===6)return '让人物靠近黄金分割线，适当收紧取景'
+   if(i===1)return '把人物放在中轴附近，留出头顶空间'
+ }
  const calm=f.clutter[0]<f.clutter[1]?'左':'右'
  return [
  f.horizon!=null?'横向线条明显，兼顾主体和上下空间':'保留主体周围的环境，避免贴边',
  f.mirror>.55?'左右明暗结构接近，保留画面中轴':'主体接近中轴，平衡左右空间',
  Math.abs(f.clutter[0]-f.clutter[1])<.045?'环境简洁，给主体多留一些空间':calm+'侧视觉干扰较少，适合留白','斜向边缘突出，顺着线条安排主体',
- '两组斜线相交，靠近汇聚区域','检查框架是否遮挡主体',
- '在居中和三分之间平衡主体与环境','检查三个视觉重点的关系',
- '上下明暗有差异，保留纵深','沿曲线安排视觉动线','注意重复物体的间距','主体占比较大，突出细节，保留边缘'
+ '两侧连续边缘向远处收拢，利用汇聚点','检查框架是否遮挡主体',
+ '在居中和三分之间平衡主体与环境','两条长斜边向上汇合，保留三角轮廓',
+ '上下明暗有差异，保留纵深','沿曲线安排视觉动线','画面有等距重复的边缘，保留排列节奏','主体占比较大，突出细节，保留边缘'
  ][i]
 }
 // 状态机只保存小型描述符。渐进移动与硬切分别处理，不按固定时钟刷新目标。
@@ -406,6 +537,7 @@ function quality(f,subject,mode=0){
  if(Math.min(...f.clutter)>.49)return '背景较杂，试换机位'
  return ''
 }
+
 
 
 

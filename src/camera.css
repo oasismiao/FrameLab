@@ -205,3 +205,13 @@
 @media(max-width:480px){.gallery article>small{letter-spacing:.6px;font-size:10px}}
 @media(max-width:355px){.gallery article>small{min-height:30px}.gallery article>.row{gap:5px;flex-wrap:wrap}}
 [data-guides="7"] .lessonLines path{stroke:#21577d;stroke-width:1.35;opacity:.76;filter:drop-shadow(0 0 1px #fff)}
+
+.viewfinder #evidence{position:absolute;z-index:1;pointer-events:none;top:12px;left:12px;max-width:calc(100% - 114px);padding:7px 11px;border-radius:8px;background:#111d;color:#fff;font:13px/1.4 var(--sans)}
+#level:not([hidden])~#evidence{top:57px}
+@media(max-width:900px) and (orientation:portrait), (max-width:680px) and (min-height:540px){
+ .viewfinder #plans:not(.more){grid-template-columns:repeat(var(--plans,3),minmax(0,1fr))}
+ .viewfinder #plans.more{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(107px,31%);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+ .viewfinder #plans.more button{scroll-snap-align:start}
+ .viewfinder #plans button span{white-space:nowrap;font-size:clamp(10px,2.85vw,12px)}
+ .viewfinder #evidence{left:8px;top:9px;font-size:12px}
+}

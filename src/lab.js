@@ -27,7 +27,7 @@ export function labPage(main,tools){
  <div id="readings"></div><div class="stepNote"><button id="stepOpen" class="outline" disabled>逐步查看原理 ↗</button><span id="centers"></span></div></section></div>
  <section class="decision"><div class="labSub"><h2>候选取景 <small>Comparison</small></h2><span id="winner"></span></div>
  <div id="compare"></div><p id="formula"></p>
- <details><summary>查看评分依据与计算方式</summary><div id="terms"></div><p>传统分由构图依据、左右干扰、移动成本、画面平衡和视线留白五项相加，限制在 0～100。评分是规则偏好，不是百分制考试分数。NIMA 根据 10 档概率求期望，再将 1～10 映射到 0～100。混合分按设置的权重线性组合。对照模式保持传统排序。三个预览都限制在当前画面内，若没有裁剪余量，候选可能相同。</p></details>
+ <details><summary>查看评分依据与计算方式</summary><div id="terms"></div><p>传统分由构图依据、左右干扰、移动成本、画面平衡和视线留白五项相加，限制在 0～100。评分是规则偏好，不是百分制考试分数。NIMA 根据 10 档概率求期望，再将 1～10 映射到 0～100。混合分按设置的权重线性组合。对照模式保持传统排序。最多展示三种不同的画内取景，近似裁剪只保留一项。</p></details>
  </section>
  <section class="dataset"><div class="labSub"><h2>数据集测试 <small>Batch</small></h2><div class="row"><button id="run" class="primary" disabled>批量运行</button><button id="csv" disabled>导出 CSV</button><button id="json" disabled>导出 JSON</button></div></div>
  <p id="batchMsg">多选本地图片或拖入图片。批量分析使用当前设置，每张图自动选主体。单图导出保留手动选点。</p>
@@ -187,17 +187,17 @@ export function labPage(main,tools){
    if(other&&seed)s.opt.second=other
    const a=await job({d,w,h,opt:s.opt,mode:s.mode,seed:seed||(s.opt.method==='grow'?{x:.5,y:.5}:null),detail:true})
    if(id!==rev||dead)return
-   a.scene.gaze=s.mode===1?gaze:0
+   a.scene.gaze=(s.mode===1?gaze:0)||a.scene.gaze
    const options=candidates(a,s.mode)
    let predictions=null,error=''
    if(s.engine&&options.length){
-     $('stat').textContent='本地 NIMA 正在评价三幅候选…'
+     $('stat').textContent='本地 NIMA 正在评价候选取景…'
      try{predictions=await ai.run(networks(c,options.concat({crop:{x:0,y:0,size:1}})))}catch(e){error='模型不可用，已保留传统结果。'+e.message.slice(0,100)}
      if(id!==rev||dead)return
    }
    const rows=applyScores(options,predictions,s.weight),best=pick(rows,s.engine===1)
    const [width,height]=input.original||[input.videoWidth||input.width,input.videoHeight||input.height]
-   const baseline=predictions?(predictions[3].mean-1)*100/9:null
+   const baseline=predictions?(predictions[options.length].mean-1)*100/9:null
    const record={center:a.valid?[a.subject.x,a.subject.y]:null,target:best?[best.t.x,best.t.y]:null,kernel:kernel(s.opt.sigma),lines:a.lines.length,angle:a.scene.horizon==null?null:a.scene.angle,inputAI:baseline,name:label,width,height,mode:modes[s.mode][0],params:{...s.opt,gaze:a.scene.gaze,seed,analysis:[w,h]},method:a.method,area:a.subject.area,threshold:a.t,sharpness:lapVariance(a.gray,w,h),engine:engines[s.engine],weight:s.weight,
      rows:rows.map(({i,classic,ai,combined,crop,terms,distribution,t})=>({name:rules[i][0],classic,ai,combined,crop,terms,distribution,target:[t.x,t.y,t.s]})),choice:best?rules[best.i][0]:null,status:error||(best?'完成':'主体不明确')}
    if(display){
@@ -230,7 +230,7 @@ export function labPage(main,tools){
  function apply(){
    const s=read()
    $('alphaRow').hidden=!s.engine
-   $('engineTip').textContent=['仅运行传统算法。点选原图可更换主体。','原图仅作参照。按三个候选的混合分排序。','对比两种排序，最终采用传统方案。'][s.engine]
+   $('engineTip').textContent=['仅运行传统算法。点选原图可更换主体。','原图仅作参照。按候选的混合分排序。','对比两种排序，最终采用传统方案。'][s.engine]
    if(!s.engine)ai.stop()
    invalidate()
  }
@@ -380,7 +380,7 @@ export function labPage(main,tools){
 
  function saveReport(json){
    const result=records.length?records:[single]
-   const body=json?JSON.stringify({version:'4.0',model:'idealo NIMA AVA MobileNet 0.07',results:result},null,2):exportCSV(result)
+   const body=json?JSON.stringify({version:'4.6',model:'idealo NIMA AVA MobileNet 0.07',results:result},null,2):exportCSV(result)
    const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([body],{type:json?'application/json':'text/csv;charset=utf-8'}))
    link.download='FrameLab-'+Date.now()+(json?'.json':'.csv');link.click();setTimeout(()=>URL.revokeObjectURL(link.href),15000)
  }

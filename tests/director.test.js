@@ -41,7 +41,12 @@ test('相似场景中改变视觉结构会改变首选',()=>{
  assert.equal(recommend(a,1)[0],1)
  assert.notEqual(recommend(b,4)[0],1)
  const c={...b,scene:{...b.scene,vp:{x:.38,y:.38},diagonal:2}}
+ assert.ok(!recommend(c,2).includes(4))
+ c.scene.vp.quality=48
  assert.equal(recommend(c,2)[0],4)
+ assert.ok(!recommend(c,1).includes(4))
+ c.scene.person={kind:'face',eye:.36};c.scene.portrait=true
+ assert.ok(!recommend(c,0).includes(4))
  assert.ok(difference(a.scene,b.scene)>0)
 })
 test('左右旋转提示与画面内主体运动相反，过曝不显示就绪',()=>{
