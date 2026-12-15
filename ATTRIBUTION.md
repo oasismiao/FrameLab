@@ -1,4 +1,4 @@
-FrameLab 4.3 | Third-party components
+FrameLab 4.4 | Third-party components
 MobileNet NIMA AVA weights by idealo image-quality-assessment contributors, Apache-2.0.
 https://github.com/idealo/image-quality-assessment
 https://raw.githubusercontent.com/idealo/image-quality-assessment/master/models/MobileNet/weights_mobilenet_aesthetic_0.07.hdf5

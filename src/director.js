@@ -349,6 +349,33 @@ export class Director{
  }
 }
 
+// 按当前投影位置判断对齐。进入立即生效，离开用较宽的范围和短暂宽限，避免手持时来回提示。
+export class ShotReadiness{
+ constructor(){this.reset()}
+ reset(){this.ready=false;this.awaySince=null;this.goal=null}
+ update(frame,goal,projected,now,blocked=false){
+   const p=frame.subject,t=projected
+   if(!frame.valid||frame.pairLost||blocked||!goal||!t||!p||
+      t.x<0||t.x>1||t.y<0||t.y>1||!(p.area>0&&t.area>0)){
+     this.reset()
+     return false
+   }
+   if(goal!==this.goal){this.reset();this.goal=goal}
+   const offset=Math.max(Math.abs(t.x-p.x),Math.abs(t.y-p.y))
+   const size=Math.sqrt(Math.min(p.area,t.area)/Math.max(p.area,t.area))
+   if(!this.ready){
+     this.ready=offset<=.09&&size>=(offset<=.055 ? .58 : .68)
+   }else if(offset<=.14&&size>=.52){
+     this.awaySince=null
+   }else{
+     this.awaySince??=now
+     if(now-this.awaySince>=350){this.ready=false;this.awaySince=null}
+   }
+   return this.ready
+ }
+}
+
+
 export function instruction(a,t,mode,photo=false,wide=true){
  const p=a.subject,f=a.scene
  const turn=(x,y)=>Math.abs(x)>Math.abs(y)?(x>0?'← 镜头向左':'→ 镜头向右'):(y>0?'↑ 抬高镜头':'↓ 压低镜头')

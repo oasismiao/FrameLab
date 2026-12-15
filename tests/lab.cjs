@@ -69,7 +69,7 @@ try{
  await p.waitForFunction(()=>document.querySelector('#phase').textContent==='美学增强')
  assert.equal(await p.getAttribute('#liveEngine','aria-checked'),'true')
  await click('#start')
- await p.waitForFunction(()=>document.querySelector('#phase').textContent==='美学增强'&&document.querySelector('#liveEngine').getAttribute('aria-busy')==='false'&&!document.querySelector('#coach').hidden&&!!document.querySelector('video').srcObject)
+ await p.waitForFunction(()=>['美学增强','推荐拍摄'].includes(document.querySelector('#phase').textContent)&&document.querySelector('#liveEngine').getAttribute('aria-checked')==='true'&&document.querySelector('#liveEngine').getAttribute('aria-busy')==='false'&&!document.querySelector('#coach').hidden&&!!document.querySelector('video').srcObject)
  console.log('camera AI',await text('#liveLabel'),await text('#advice'))
  await shot('live')
  await click('#settings');await click('#analyseLive')

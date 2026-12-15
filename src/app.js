@@ -2,7 +2,7 @@ import {glyph,windowBox,translatePoint,sceneAngle,cameraTemplate} from './camera
 import {labPage} from './lab.js'
 import {localNima} from './aesthetic.js'
 import {candidates,pick,applyScores,networks,bounds} from './experiment.js'
-import {Director,explain,instruction} from './director.js'
+import {Director,ShotReadiness,explain,instruction} from './director.js'
 import {analyze,clamp,defaults,target,recommend,shape,follow} from './vision.js'
 import {autoTone,curve,geometry,looks,controls,grade,initial,processPhoto} from './edit.js'
 export function mount(root,sheet,makeWorker,works){
@@ -145,7 +145,7 @@ export function mount(root,sheet,makeWorker,works){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${[0,2,3,4,6].map(i=>go(i,names[i],i===page?'active':'')).join('')}</nav>${page===2?'<span class="studioMark">CAMERA　/　04</span>':'<button class="upload primary" data-file="4">＋ 导入照片</button>'}</header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.3　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.4　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(2,'进入智能拍摄 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'进入构图学堂　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${studyPhoto(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
@@ -215,7 +215,7 @@ export function mount(root,sheet,makeWorker,works){
   if(p===6&&liveSnapshot)try{frameSource=liveSnapshot()}catch{note('当前帧不可用，请等待画面恢复');return}
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.3</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.4</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
     main.innerHTML=home();$('restore').onclick=restore
@@ -293,7 +293,7 @@ function live(main){
  main.innerHTML=cameraTemplate({modes,styleSelect,params,slider,enhanced:hasModel})
  const screen=$('screen'),video=$('video'),still=$('still'),welcome=$('welcome')
  const sceneRoot=main.querySelector('.viewfinder'),stage=main.querySelector('.stage')
- const director=new Director(),nima=localNima()
+ const director=new Director(),shotReady=new ShotReadiness(),nima=localNima()
  let result=null,waitingAI=false,round=0,options=[],planKey='',stableSince=0,second=null,adding=false,previewAt=0,wideGuide=false
  let stream=null,facing='environment',timer=0,current=null,aim=null,last=null,show=preferences.grid,streak=0,dead=false,running=false,rev=0,request=0
  let connecting=false,mark=seed,zoom=1,dx=.5,dy=.5,previous=null,ratio=preferences.ratio
@@ -371,6 +371,7 @@ function live(main){
  $('lookDir').onchange=()=>{side=0;style=-1;$('style').value=-1;refresh()}
  function pairOff(){second=null;adding=false;$('pair').textContent='添加第二主体'}
  function resetUI(){
+   shotReady.reset()
    resetModel();bufferedCue='';bufferedAt=0;settledAngle=null
    $('cue').classList.remove('above')
    $('cue').hidden=$('coach').hidden=$('reframeTools').hidden=$('level').hidden=true
@@ -521,7 +522,7 @@ function live(main){
    const key=wide?0:(aim?.style??idx)
    const f=a.scene
    const canGuide=wide||a.valid&&!!aim
-   const readyText=stream?'✓ 保持机位，可以拍摄':'✓ 取景已就绪'
+   const readyText=stream?'推荐拍摄':'✓ 取景已就绪'
    const anchored=stream?director.projected(aim,w,h):aim
    let tip=instruction(a,anchored,mode,!stream,wide)
    if(stream&&anchored){
@@ -538,15 +539,18 @@ function live(main){
    if(!tip&&stream&&(motion>.035||director.drift>.09||director.pending!=null))tip='稍停一下，稳住镜头'
    if(!stream&&tip==='放大取景'&&zoom>=2.59)tip='已到放大上限，试试重新推荐'
    if(adding)tip=mark?'点选第二个主体':'点选第一个主体'
-   if(!tip&&canGuide){stableSince||=now;streak++}else{stableSince=0;streak=0}
-   const ready=!!stableSince&&(!stream||now-stableSince>330&&streak>=3)
+   // 虚线引导优先判定接近，构图合适时不再追加移动、缩放、调平或测光指令。
+   const guided=!!stream&&!!anchored&&!wide
+   const near=shotReady.update(a,aim,anchored,now,!guided||adding||waitingAI||director.pending!=null)
+   if(!guided&&!tip&&canGuide){stableSince||=now;streak++}else{stableSince=0;streak=0}
+   const ready=guided?near:!!stableSince&&(!stream||now-stableSince>330&&streak>=3)
    cue(ready?readyText:tip||'保持稳定',ready,adding)
    $('fitPlan').disabled=!canGuide||!aim||ready
    $('reframeTools').hidden=!aim||!a.valid
    $('mirror').hidden=!aim||[1,4,5,7,11].includes(aim.style)
    $('liveLabel').textContent=wide?'地平线 · 推荐':!canGuide?'观察画面':rules[key][0]+(style<0?' · 推荐':' · 已选')
    $('coach').hidden=false
-   $('phase').textContent=!canGuide?'寻找主体':ready?'建议拍摄':waitingAI?'比较方案':preferences.ai&&style<0?'美学增强':'取景指导'
+   $('phase').textContent=!canGuide?'寻找主体':ready?(stream?'推荐拍摄':'取景已就绪'):waitingAI?'比较方案':preferences.ai&&style<0?'美学增强':'取景指导'
    $('reason').textContent=wide?(f.skyDetail?'上方细节丰富，地平线靠下':'下方细节丰富，地平线靠上'):!canGuide?'点选主体可减少自动选区跳动':aim.reason
    $('why').textContent=(a.valid?'主体占比 '+fmt(a.subject.area)+' · ':'')+'左右明暗相似度 '+fmt(f.mirror)+' · 高亮占比 '+fmt(f.bright)+(f.horizon!=null?' · 水平候选偏角 '+f.angle+'°':'')+'。实线为当前边界，虚线为目标参考。'
    const menu=canGuide&&!wide?[key,...options.filter(i=>i!==key)].slice(0,3):[]

@@ -77,7 +77,7 @@ export function cameraTemplate({modes,styleSelect,params,slider,enhanced}){
    <div class="option"><label>画幅<select id="ratioPick"><option value="0">原始画幅</option><option value="1">1:1</option><option value="1.3333333333333333">4:3</option><option value="0.75">3:4</option><option value="1.7777777777777777">16:9</option><option value="0.5625">9:16</option></select></label><label>构图策略${styleSelect()}</label></div>
    <label id="gazeRow">人像朝向<select id="lookDir"><option value="0">未指定</option><option value="-1">人物朝左</option><option value="1">人物朝右</option></select></label>
    <div class="camChecks">${check('gridToggle','构图辅助线')}${check('contours','主体与目标轮廓')}${check('levelToggle','画面水平参考')}<div id="fullRes" hidden>${check('hq','高清拍照',false)}</div></div>
-   <p>美学增强使用 NIMA 深度学习模型，对三种候选构图辅助评分。</p><p>拖动照片可调整取景。原幅没有移动空间时会放大至 1.2 倍，点「还原」恢复。</p><p>白色实线标记当前主体，金色虚线标出场景中的建议位置。轻微移动时它跟随背景，换景稳定后重新推荐。水平参考来自画面中的长直线。</p>
+   <p>美学增强使用 NIMA 深度学习模型，对三种候选构图辅助评分。</p><p>拖动照片可调整取景。原幅没有移动空间时会放大至 1.2 倍，点「还原」恢复。</p><p>白色实线标记当前主体，金色虚线标出场景中的建议位置。主体接近虚线时，快门变绿并显示「推荐拍摄」。轻微移动时虚线跟随背景，换景稳定后重新推荐。水平参考来自画面中的长直线。</p>
    <div id="subjectTools"><h3>主体选择</h3><div class="row"><button id="unseed">自动选择主体</button><button id="pair">添加第二主体</button></div></div>
    <details><summary>高级选区设置</summary>${params()}<p id="why"></p></details>
    <button id="analyseLive" class="openAnalysis" disabled>在算法实验室查看这一帧 ↗</button>
