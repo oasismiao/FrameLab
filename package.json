@@ -1,0 +1,23 @@
+{
+  "name": "framelab-studio",
+  "version": "4.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "build": "node build.mjs",
+    "dev": "vite",
+    "build:react": "vite build --base=./ --outDir=dist-react"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.1",
+    "@types/react-dom": "^18.3.1",
+    "vite": "^6.2.0",
+    "typescript": "^5.7.2"
+  }
+}

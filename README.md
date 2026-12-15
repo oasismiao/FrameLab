@@ -1,3 +1,21 @@
-# FrameLab 4.0
+# FrameLab 4.1
 
-本版本仅有离线网页存档。下载 HTML 后用浏览器打开。
+## 运行
+
+在解压后的项目目录使用 Node.js 22 或更高版本。默认构建使用自带的模型与运行时，无需安装依赖。
+
+- 执行 node web.mjs 会生成 dist/index.html 和 web 目录。前者可直接在 Chrome 或 Edge 中打开，后者供 HTTPS 静态托管使用。源码根目录的 index.html 是可选的开发入口。
+- 执行 node serve.mjs 后访问 http://127.0.0.1:5173/ 可在本机调试独立版。手机相机建议在独立浏览器中用 HTTPS 访问并允许权限。
+- 发布到 GitHub Pages 时，将 web 目录内的 index.html 和四个 nima-*.txt 放在站点根目录，保持文件名与相对位置。可用本地 Git 提交推送到目标仓库，在 Settings → Pages 选择发布分支与根目录。部署步骤可参考 https://docs.github.com/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site 。
+
+## 操作
+
+构图学堂的 12 张照片默认显示参考线。点击图片可切换，点「用示例练习」可用同一张图重新取景。逐张署名及作品链接见 src/credits.json，照片取自 Unsplash，使用条款见 https://unsplash.com/license 。
+
+智能拍摄中点选主体、拖动调整取景、滚轮缩放。拖动方向没有余量时会自动略微放大，点「还原」复位。点快门将取景结果送入暗房。暗房常规面板的拖动只移动预览，双击照片或点击倍率可居中。裁剪面板在预览倍率 100% 时拖动改变成片取景，支持撤销。对比和选区工具仍使用各自手势。
+
+美学增强默认关闭。启用后用 NIMA 为传统方法给出的三个候选进行辅助评分。网页首次加载模型需下载约 32 MB 的资源。模型信息与许可见 ATTRIBUTION.md 和 vendor 目录。
+
+## 验证
+
+执行 node --test tests/*.test.js 可运行算法测试。浏览器测试需 Playwright 与 Chrome。构建后可分别运行 node tests/drag.cjs、node tests/study.cjs、node tests/browser.cjs、node tests/camera.cjs、node tests/lab.cjs。相机测试使用模拟视频流。

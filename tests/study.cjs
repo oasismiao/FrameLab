@@ -1,0 +1,27 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path')
+;(async()=>{
+const b=await chromium.launch({channel:'chrome',headless:true})
+try {
+ const p=await b.newPage({viewport:{width:390,height:844}})
+ p.setDefaultTimeout(8000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ await p.addInitScript(()=>Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{throw new DOMException('denied','NotAllowedError')}}}))
+ await p.goto(require('node:url').pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href)
+ const study=()=>p.click('nav [data-go="3"]')
+ await study()
+ assert.equal(await p.locator('[data-guides]').count(),12)
+ await p.click('[data-guides="2"]')
+ assert.equal(await p.getAttribute('[data-guides="2"]','aria-pressed'),'false')
+ await p.click('[data-practice="2"]')
+ await p.waitForSelector('#screen')
+ assert.equal(await p.inputValue('#style'),'2')
+ assert.equal(await p.getAttribute('#liveEngine','aria-checked'),'false')
+ await study()
+ await p.click('.gallery [data-study="1"]')
+ await p.waitForSelector('[data-status="error"]')
+ assert.equal(await p.inputValue('#style'),'1')
+ assert.deepEqual(errors,[])
+ console.log('PASS study')
+}finally{await b.close()}
+})().catch(e=>{console.error(e.message.slice(0,500));process.exitCode=1})
