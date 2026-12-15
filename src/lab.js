@@ -345,7 +345,7 @@ export function labPage(main,tools){
    if(!single)return
    const r=single,board=canvas(1760,1530),ctx=g(board)
    const put=(label,x,y,size,color='#1c1b19',weight=400,max=1630)=>{
-     ctx.fillStyle=color;ctx.font=weight+' '+size+'px "FrameLab Song", SimSun, "Songti SC", serif';ctx.fillText(label,x,y,max)
+     ctx.fillStyle=color;ctx.font=weight+' '+size+'px "FrameLab Song", "Microsoft YaHei", Arial, SimSun, "Songti SC", serif';ctx.fillText(label,x,y,max)
    }
    ctx.fillStyle='#f3f0e8';ctx.fillRect(0,0,board.width,board.height)
    put('FrameLab  /  04',56,56,25,'#71363b',700)
