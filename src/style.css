@@ -121,3 +121,49 @@ dialog{background:var(--paper);color:var(--ink);padding:24px;width:min(400px,95%
 @media(max-width:780px){#sourceState{margin:0 -18px;font-size:12px}#shutter{font-size:12px}#welcome{padding:16px}#cameraNote{font-size:14px}#directSave{padding:6px}.bar .row{justify-content:center}.bar:has(#directSave) .row{row-gap:3px}.utilities{flex-wrap:wrap}}
 @media(max-height:480px){.stage{--vh:280px}#welcome{padding:10px}#cameraNote{font-size:13px}}
 
+
+/* 取景器与编辑时间线 */
+#cue{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#111b;color:white;border:1px solid #fff4;border-radius:24px;font:600 16px/1.45 var(--sans);padding:9px 19px;pointer-events:none;width:max-content;max-width:94%;text-align:center;backdrop-filter:blur(6px)}
+#cue.good,#shutter.ready{background:#225d47;outline-color:#225d47}
+#coach,.timeline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hair);padding:12px 0;font:14px/1.5 var(--sans)}
+#coach{justify-content:space-between}
+#coach small{color:var(--red);margin-bottom:3px}
+#plans{display:flex;gap:6px;flex-wrap:wrap}
+#plans button,#holdAim,.timeline button{border:1px solid var(--hair);padding:7px 13px}
+#plans .chosen,#holdAim[aria-pressed=true],#enhance{background:var(--red);color:white}
+.timeline{position:sticky;top:0;z-index:6;background:var(--paper);border-top:1px solid var(--hair);margin-bottom:12px}
+#toneInfo{margin-left:auto;color:var(--mute);font-size:13px}
+#steps{min-width:130px}
+#marks .goal{stroke:#ffdd8e}
+@media(max-width:780px){
+ #coach,.timeline{gap:6px;padding:9px 0;font-size:13px}
+ #plans button,#holdAim,.timeline button,#steps{padding:7px 6px;font-size:12px}
+ #steps{min-width:0;flex:1;max-width:38%}
+ #toneInfo{margin:0;width:100%;font-size:12px}
+ #cue{font-size:14px}
+ .studio .stage{--vh:clamp(250px,47dvh,570px)}
+ .shoot{padding:8px 0}
+ .legend{font-size:11px;top:7px;left:7px}
+}
+
+#plans button{display:grid;grid-template-rows:46px auto;justify-items:center;align-content:center;gap:4px;padding:5px 7px;min-width:80px;font-size:12px}
+#plans canvas{max-width:88px;height:46px;object-fit:contain}
+#plans:not(:empty):after{content:'画内裁剪示意';align-self:center;color:var(--mute);font-size:12px}
+@media(max-width:780px){
+ .page4 .bench{top:76px;height:clamp(194px,38dvh,520px)}
+ .page4 .tooltabs{top:calc(76px + clamp(194px,38dvh,520px))}
+ .timeline{height:76px}
+ #plans{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #plans:empty{display:none}
+ #plans:not(:empty):after{grid-column:1/-1;font-size:11px;line-height:1;text-align:right}
+ #plans button{min-width:0}
+ #plans canvas{max-width:100%}
+ #coach{padding-top:5px}
+ .utilities{padding-top:3px}
+}
+
+.draftbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;font:12px var(--sans);padding:5px 0;border-bottom:1px solid var(--hair)}
+.draftbar label{font-size:12px}
+#draftState{color:var(--mute);width:100%;padding-bottom:5px}
+@media(max-width:780px){.page4 .tools{padding-top:4px}.page4 .bench{height:clamp(195px,35dvh,490px)}.page4 .tooltabs{top:calc(76px + clamp(195px,35dvh,490px))}}
+

@@ -138,3 +138,27 @@ export function processPhoto(job) {
  const result=transform(grade(d,o,fg,w,h),w,h,o)
  return {result,original}
 }
+
+// 以原片小图估算起始参数。保留低调夜景和高调画面，白平衡仅使用近中性色。
+export function autoTone(d,w,h){
+ const hist=new Uint32Array(256),y=grayOf(d)
+ let n=0,cr=0,cg=0,sat=0,rough=0,flat=0
+ for(let i=0;i<y.length;i++){
+   const r=d[4*i],g=d[4*i+1],b=d[4*i+2],v=y[i],span=Math.max(r,g,b)-Math.min(r,g,b)
+   hist[v]++;sat+=span
+   if(span<26&&v>54&&v<216){n++;cr+=r-b;cg+=g-(r+b)/2}
+   if(i%w&&i>=w&&Math.abs(y[i-1]-y[i-w])<6){rough+=Math.abs(v-(y[i-1]+y[i-w])/2);flat++}
+ }
+ const q=t=>{let sum=0;return hist.findIndex(c=>(sum+=c)>=t*y.length)}
+ const mid=q(.5),lo=q(.04),hi=q(.96),lowKey=mid<48||mid>204
+ const ev=Math.round(10*clamp(Math.log2(124/Math.max(12,mid))*(lowKey?.1:.36),-.4,hi>235?.1:.5))/10
+ const shade=Math.round(clamp((49-lo)*(lowKey?.12:.37),0,17))
+ const high=-Math.round(clamp((hi-211)*.37,0,16))
+ const contrast=Math.round(clamp((176-hi+lo)*.075,-3,9))
+ const neutral=n>y.length*.065
+ const warm=neutral?Math.round(clamp(-.57*cr/n,-9,9)):0
+ const tint=neutral?Math.round(clamp(.85*cg/n,-8,8)):0
+ const noise=rough/Math.max(1,flat)
+ return {ev,shade,high,contrast,warm,tint,vibe:Math.round(clamp((58-sat/y.length)*.2,0,10)),
+   sharp:noise>5||hi-lo<25?0:9,bilat:noise>6&&flat>y.length*.25?12:0}
+}

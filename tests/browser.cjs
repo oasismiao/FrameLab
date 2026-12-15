@@ -1,64 +1,41 @@
-const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),path=require('path');
-(async()=>{
- const b=await chromium.launch({channel:'chrome',headless:true})
- try{
- for(const width of [390,1390]){
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+const b=await chromium.launch({channel:'chrome',headless:true})
+try{for(const width of [390,1366]){
  const p=await b.newPage({viewport:{width,height:844}})
- p.setDefaultTimeout(8000)
+ p.setDefaultTimeout(4500)
  p.on('pageerror',e=>{console.error('PAGE',e);process.exitCode=1})
  await p.addInitScript(()=>{
-   let mode=0
-   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{
-     if(!mode++)throw new DOMException('denied','NotAllowedError')
-     const c=document.createElement('canvas');c.width=960;c.height=540
-     const g=c.getContext('2d')
-     let t=0
-     function frame(){
-      g.fillStyle='#f7e8dc';g.fillRect(0,0,960,540);g.fillStyle='#642c27'
-      g.beginPath();g.arc(360+100*Math.sin(t++/18),270,100,0,Math.PI*2);g.fill()
-     }
-     frame();setInterval(frame,40)
-     const s=c.captureStream(25);window.track=s.getVideoTracks()[0];return s
-   }}})
- })
- const file=pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href
- await p.goto(file)
- await p.click('[data-live]');await p.waitForFunction(()=>document.getElementById('cameraNote').textContent.includes('未取得'))
- console.log(width,'denial ok')
- await p.click('#start');await p.waitForSelector('path.current')
- console.log(await p.evaluate(async()=>{
- const box=document.querySelector('#marks'),goal=box.querySelector('.goal').getAttribute('transform')
- let count=0,changes=new Set()
- const observer=new MutationObserver(()=>{count++;changes.add(box.querySelector('.current')?.getAttribute('d'))})
- observer.observe(box,{childList:true})
- let start=performance.now()
- await new Promise(r=>setTimeout(r,1800))
- observer.disconnect()
- return {w:document.querySelector('video').videoWidth,count,changes:changes.size,fps:count*1000/(performance.now()-start),locked:goal===box.querySelector('.goal').getAttribute('transform')}
- }))
- await p.click('#shutter');await p.waitForFunction(()=>document.querySelector('#result')?.width===960)
- const shot=p.waitForEvent('download')
- await p.click('#directSave')
- const download=await shot
- if(!download.suggestedFilename().endsWith('.jpg'))throw Error('unexpected image type')
- console.log('photo download',download.suggestedFilename())
- console.log('stream stopped',await p.evaluate(()=>window.track.readyState))
- await p.click('[data-tab="5"]');await p.selectOption('#ratio','7');await p.locator('#customRatio').fill('1.5')
- await p.click('#turn');await p.click('#quad')
- let box=await p.locator('#paper').boundingBox()
- await p.mouse.move(box.x+2,box.y+2);await p.mouse.down();await p.mouse.move(box.x+40,box.y+20);await p.mouse.up()
- await p.click('#quad');await p.waitForTimeout(400)
- console.log('perspective',await p.locator('#size').innerText())
- await p.click('[data-go="0"]')
- await p.click('[data-sample="1"]')
- await p.click('[data-go="5"]');await p.waitForSelector('#step8')
- console.log('portrait',await p.locator('#metrics').innerText())
- await p.click('[data-go="2"]')
- const selection=p.waitForEvent('filechooser')
- await p.click('#system');await (await selection).setFiles('public/plates.jpg')
- await p.waitForSelector('#directSave')
- console.log('system file',await p.locator('#fileName').textContent())
- await p.close()
- }
- }finally{await b.close()}
+ Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{
+ const c=document.createElement('canvas');c.width=640;c.height=480
+ const g=c.getContext('2d')
+ window.scene=0
+ function draw(){g.fillStyle=scene===0?'#dad6c0':'#182431';g.fillRect(0,0,640,480)
+ if(scene===0){g.fillStyle='#763018';g.fillRect(90,120,155,260)}
+ if(scene===1){g.fillStyle='#f5bb6d';g.beginPath();g.arc(465,220,110,0,7);g.fill()}}
+ draw();setInterval(draw,40);return c.captureStream(25)
+ }}})})
+ await p.goto(require('node:url').pathToFileURL(require('path').resolve('dist/index.html')).href)
+ const click=s=>p.click(s),wait=t=>p.waitForTimeout(t),get=s=>p.textContent(s)
+ const status=()=>p.evaluate(()=>['liveLabel','advice','reason','plans'].map(i=>document.getElementById(i).textContent).concat(document.querySelector('.goal')?.getAttribute('transform'),document.body.scrollWidth))
+ await click('[data-live]');await p.waitForSelector('path.goal');await wait(500)
+ let first=await status();console.log(width,first)
+ await p.evaluate(()=>scene=1);await wait(1000);console.log(await status());assert.notEqual((await status())[4],first[4])
+ await click('#holdAim');await p.evaluate(()=>scene=0);await wait(600);assert.equal(await get('#holdAim'),'解除锁定');await click('#holdAim');await wait(500)
+ await p.evaluate(()=>scene=2);await wait(800);assert.equal(await p.locator('path.goal').count(),0)
+ await p.evaluate(()=>scene=1);await wait(1000);await p.waitForSelector('path.goal');await click('#shutter');await wait(700)
+ console.log(await get('#steps'),await get('#toneInfo'));assert.equal(await p.inputValue('#steps'),'1')
+ await click('#undo');assert.equal(await p.inputValue('#steps'),'0')
+ await click('#redo');await p.focus('#ev');await p.keyboard.press('ArrowRight');await wait(100);assert.equal(await p.inputValue('#steps'),'2')
+ await p.keyboard.press('Control+z');assert.equal(await p.inputValue('#steps'),'1')
+ await p.keyboard.press('Control+y');assert.equal(await p.inputValue('#steps'),'2')
+ await p.selectOption('#steps','0');await click('#enhance');await wait(600)
+ await click('#autosave');await p.waitForFunction(()=>document.querySelector('#draftState').textContent.includes('已保存'));await p.reload();await click('#restore');await p.waitForSelector('#steps');assert.equal(await p.inputValue('#steps'),'1');await wait(600);console.log('draft restored');await p.screenshot({path:require('node:os').tmpdir()+'/FrameLab-edit'+width+'.jpg'})
+ await click('#export');const file=p.waitForEvent('download');await click('#save');console.log((await file).suggestedFilename())
+ await click('[data-go="0"]');await click('[data-sample="4"][data-next="2"]');await wait(750)
+ console.log(await status());await p.screenshot({path:require('node:os').tmpdir()+'/FrameLab-still'+width+'.jpg'})
+ await click('#alt');await wait(300);console.log(await status());await p.close()
+}}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+

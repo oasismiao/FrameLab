@@ -1,3 +1,4 @@
+import {describe,rank,placement} from './director.js'
 // FrameLab · 课堂算法与构图决策。无网络依赖，分析像素均来自当前帧。
 // 坐标在内部使用像素，返回的重心、目标点和面积是 0..1 的归一化量。
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
@@ -243,6 +244,14 @@ export function analyze(d,w,h,opt={},seed=null,mode=0,detail=true){
     }
     if(!seed&&method!=='局部对比')mask=morph(morph(morph(morph(mask,w,h,true),w,h,false),w,h,false),w,h,true)
   }
+  let pairLost=false
+  if(seed&&opt.second){
+    const other=segment(d,soft,g,w,h,t,opt.second,o.tol,'grow',mode)
+    let extra=0,area=0
+    for(let i=0;i<mask.length;i++){if(other[i]&&!mask[i])extra++;if(other[i]||mask[i])area++}
+    pairLost=extra<.001*w*h||area>.79*w*h
+    if(!pairLost)for(let i=0;i<mask.length;i++)mask[i]|=other[i]
+  }
   if(opt.paint)for(let i=0;i<mask.length;i++)if(opt.paint[i])mask[i]=opt.paint[i]>0?255:0
   const subject=shape(mask,w,h),lines=hough(out,w,h)
   let l=0,r=0,edgeCount=0,bg=0
@@ -252,39 +261,14 @@ export function analyze(d,w,h,opt={},seed=null,mode=0,detail=true){
   }
   const valid=subject.area>(method==='局部对比'?.00018:.002)&&subject.area<.94&&!!subject.path
   const horizon=lines.find(p=>Math.abs(p.deg-90)<=16)
-  return {w,h,mask,subject,valid,lines,horizon,t,method,noise:edgeCount/Math.max(1,bg),side:l<r?1:-1,
+  const scene=describe(d,gray,out,mask,w,h,lines)
+  return {pairLost,scene,w,h,mask,subject,valid,lines,horizon,t,method,noise:edgeCount/Math.max(1,bg),side:l<r?1:-1,
     ...(detail?{gray,soft,grad:Uint8ClampedArray.from(g),edge:out,binary:soft.map(v=>v>t?255:0)}:{})}
 }
-// 构图规则 0..11 和图鉴同序，后三类复杂的空间关系只给模板，不假装识别场景语义。
-export function recommend(a,mode=0) {
-  const {area,x}=a.subject
-  const diag=a.lines.some(l=>Math.abs(l.deg%90-45)<22)
-  const scores=[.72,.47,.44,.25,.25,.1,.55,.1,.1,.1,.1,.17]
-  if(area>.4)scores[11]+=.58
-  if(area<.2)scores[2]+=.21
-  if(Math.abs(x-.5)<.08)scores[1]+=.19
-  if(a.noise<.04)scores[2]+=.1
-  if(diag)scores[3]+=.43
-  if(mode===1)scores[0]+=.2
-  if(mode===2&&diag)scores[3]+=.18
-  if(mode===3&&a.horizon)scores[0]+=.22
-  if(mode===4)scores[1]+=.32
-  if(mode===2&&a.lines.length>=2&&diag)scores[4]+=.63
-  return scores.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).map(p=>p.i)
-}
+
+export function recommend(a,mode=0){return rank(a,mode).map(row=>row.i)}
 export function target(a,style=0,mode=0,side=0){
-  const p=a.subject,sign=side||((style===2)?a.side:(p.x<=.5?-1:1))
-  const offset=[1/6,0,.235,.16,.08,0,.118,0,.15,.17,.17,0][style]
-  const preferred=[.23,.31,.15,.18,.29][mode]
-  const area=style===11?.61:style===2?.13:preferred
-  const x=.5+sign*offset,y=[.5,.5,.5,.5-sign*.16,.57,.5,.48,.44,.68,.68,.5,.5][style]
-  let s=clamp(Math.sqrt(area/Math.max(.001,p.area)),.45,mode===2||mode===3?1.35:2)
-  // 保持主体完整，留出边缘安全区
-  s=Math.min(s,.96/Math.max(.01,p.right-p.left),.96/Math.max(.01,p.bottom-p.top))
-  const X=clamp(x,.02+s*(p.x-p.left),.98-s*(p.right-p.x))
-  const Y=clamp(y,.02+s*(p.y-p.top),.98-s*(p.bottom-p.y))
-  return {x:X,y:Y,s,area:s*s*p.area,style,source:p,
-    matrix:'translate('+X*a.w+' '+Y*a.h+') scale('+s+') translate('+(-p.x*a.w)+' '+(-p.y*a.h)+')'}
+ return placement(a,style,mode,side||rank(a,mode).find(row=>row.i===style).sign)
 }
 export function match(p,t){
   const pos=Math.hypot(t.x-p.x,t.y-p.y),ratio=p.area/Math.max(.0001,t.area)

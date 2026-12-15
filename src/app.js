@@ -1,5 +1,6 @@
-import {analyze,clamp,defaults,kernel,target,match,recommend,shape,follow,overlap} from './vision.js'
-import {curve,geometry,looks,controls,grade,initial,processPhoto} from './edit.js'
+import {Director,explain,instruction} from './director.js'
+import {analyze,clamp,defaults,kernel,target,recommend,shape,follow} from './vision.js'
+import {autoTone,curve,geometry,looks,controls,grade,initial,processPhoto} from './edit.js'
 export function mount(root,sheet,makeWorker,loadCV){
  const $=id=>root.querySelector('#'+id), $$=q=>Array.from(root.querySelectorAll(q))
  const modes=[['自动','Auto','分析主体与线条，选择构图'],['人像','Portrait','关注人物位置与视线留白'],['街拍','Street','寻找街道与建筑的方向'],['风景','Landscape','观察地平线与空间层次'],['静物','Still life','控制物体大小与边缘距离']]
@@ -51,9 +52,53 @@ export function mount(root,sheet,makeWorker,loadCV){
     worker.postMessage(payload)
   })
  }
- let importSeq=0
+ let importSeq=0,needsTone=false
+ // 草稿仅在用户开启后写入当前浏览器，原图只编码一次。
+ let autosave=false,draftTimer,photoBlob,serial=0
+ function transact(task){
+   return new Promise((resolve,reject)=>{
+     const req=indexedDB.open('frameLab20',1)
+     req.onupgradeneeded=()=>req.result.createObjectStore('draft')
+     req.onerror=()=>reject(req.error)
+     req.onsuccess=()=>{
+       const db=req.result,tx=db.transaction('draft','readwrite')
+       const op=task(tx.objectStore('draft'))
+       tx.oncomplete=()=>{db.close();resolve(op.result)}
+       tx.onabort=()=>{db.close();reject(tx.error)}
+     }
+   })
+ }
+ function storeEdit(delay=450){
+   if(!autosave||!src)return
+   const key=++serial
+   clearTimeout(draftTimer)
+   draftTimer=setTimeout(async()=>{
+     try{
+       photoBlob??=new Promise((resolve,reject)=>src.toBlob(b=>b?resolve(b):reject(Error()),'image/png'))
+       const blob=await photoBlob
+       if(!autosave||serial!==key)return
+       await transact(s=>s.put({blob,o,history,future,title,mode,opt},'current'))
+       if($('draftState'))$('draftState').textContent='已保存到此浏览器'
+     }catch{if($('draftState'))$('draftState').textContent='保存失败，请导出照片'}
+   },delay)
+ }
+ async function restore(){
+   const id=++importSeq
+   try{
+     const data=await transact(s=>s.get('current'))
+     if(!data)return note('这个浏览器中还没有草稿')
+     const img=await createImageBitmap(data.blob)
+     if(id!==importSeq){img.close();return}
+     const c=canvas(img.width,img.height);g(c).drawImage(img,0,0);img.close()
+     serial++;clearTimeout(draftTimer);src=c;photoBlob=Promise.resolve(data.blob)
+     ;({o,history,future,title,mode,opt}=data)
+     seed=o.seed;needsTone=false;autosave=true;tab=0;navigate(4)
+   }catch{note('读取失败，请确认此浏览器允许本地存储')}
+ }
+
+
  function reset(c,name,p,s=null){
-  src=c;title=name;seed=s;o=initial();o.seed=s;tab=0;history=[];future=[]
+  serial++;clearTimeout(draftTimer);autosave=false;photoBlob=null;needsTone=true;src=c;title=name;seed=s;o=initial();o.seed=s;tab=0;history=[];future=[]
   navigate(p)
  }
  const sheetImg=new Image()
@@ -93,7 +138,7 @@ export function mount(root,sheet,makeWorker,loadCV){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${names.map((n,i)=>go(i,n,i===page?'active':'')).join('')}</nav><button class="upload primary" data-file="4">＋ 导入照片</button></header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 001　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>点选主体，让白色实线与目标虚线重合。<br>从第一眼的构图，到暗房里的最后一笔。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 用静物体验双轮廓　→</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 2.0　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(1,'全部模式 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'浏览构图图鉴　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${picture([1,3,2][i])}${grid(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
@@ -105,10 +150,10 @@ export function mount(root,sheet,makeWorker,loadCV){
  function navigate(p){
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><span>本地处理 · 照片不上传</span><small>Edition 001</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><span>本地处理 · 照片不上传</span><small>Edition 2.0</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
-    main.innerHTML=home()
+    main.innerHTML=home();$('restore').onclick=restore
     if(window.top!==window.self||!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
      $('envHint').textContent='预览环境可能限制相机。请下载 ZIP 并解压，在独立浏览器打开 index.html，或使用 HTTPS 网站。'
      $('envHint').hidden=false
@@ -165,16 +210,40 @@ export function mount(root,sheet,makeWorker,loadCV){
  }
 
 function live(main){
- main.innerHTML=`<div class="studio"><div class="studioTop"><small>Live Studio</small><select id="modePick" aria-label="拍摄模式">${op(modes,mode)}</select>${btn('start','开启相机','primary')}${btn('flip','切换镜头')}${btn('gridToggle','辅助线 ✓')}<button data-file="2">载入图片</button></div>
- <div class="stage"><div id="screen"><video muted autoplay playsinline webkit-playsinline id="video" hidden></video><canvas id="still" hidden></canvas><div id="marks"></div></div><div id="welcome"><h2 id="cameraHeading">实时取景</h2><p id="cameraNote">允许相机访问，或先用静物示例练习构图。</p><div class="row">${btn('enable','启用摄像头','primary')}<button id="native" class="outline">系统拍摄 / 选图</button><button id="resume" hidden>返回原图</button></div></div><div class="legend" id="legend" hidden><span>━━ 实际主体</span>　<span>┄┄ 目标位置</span></div></div>
+ main.innerHTML=`<div class="studio"><div class="studioTop"><small>Live Studio</small><select id="modePick" aria-label="拍摄模式">${op(modes,mode)}</select>${btn('start','开启相机','primary')}${btn('flip','切换镜头')}<select id="lookDir" aria-label="人物朝向" hidden><option value="0">朝向未指定</option><option value="-1">人物朝左</option><option value="1">人物朝右</option></select>${btn('gridToggle','辅助线 ✓')}<button data-file="2">载入图片</button></div>
+ <div class="stage"><div id="screen"><video muted autoplay playsinline webkit-playsinline id="video" hidden></video><canvas id="still" hidden></canvas><div id="marks"></div></div><div id="welcome"><h2 id="cameraHeading">实时取景</h2><p id="cameraNote">允许相机访问，或先用静物示例练习构图。</p><div class="row">${btn('enable','启用摄像头','primary')}<button id="native" class="outline">系统拍摄 / 选图</button><button id="resume" hidden>返回原图</button></div></div><div id="cue" hidden></div><div class="legend" id="legend" hidden><span>━━ 实际主体</span>　<span>┄┄ 目标位置</span></div></div>
  <input type="file" id="takeFile" accept="image/*" capture="environment" hidden><div role="status" id="sourceState">点击开启相机。电脑使用系统拍摄入口时将打开文件选择器。</div>
- <div class="shoot"><div><small id="liveLabel">选择构图</small><div class="row">${styleSelect()}${btn('mirror','留白换侧')}</div></div><button id="shutter" aria-label="开启相机">开启</button><div><small>Direction</small><div id="advice" role="status">点选画面中的主体</div></div></div>
- <div class="row utilities">${btn('system','系统拍摄 / 选图')}${btn('relock','重新推荐')}${btn('unseed','自动选主体')}${btn('alt','备选方案')}${btn('analyseLive','分析当前帧')}<button data-sample="4" data-next="2">静物示例</button></div>
- <div id="pan" hidden><p>照片练习 · 放大后调整水平与垂直取景，双线重合后按快门。</p>${slider('z','放大',1,2.6,1,.01)}${slider('px','水平',0,1,.5,.01)}${slider('py','垂直',0,1,.5,.01)}</div>
+ <div class="shoot"><div><small id="liveLabel">选择构图</small><div class="row">${styleSelect()}${btn('mirror','留白换侧')}</div></div><button id="shutter" aria-label="开启相机">开启</button><div><small>当前建议</small><div id="advice" role="status">点选画面中的主体</div></div></div>
+ <section id="coach" hidden><div><small id="phase"></small><strong id="reason"></strong></div><div id="plans" aria-label="候选取景预览"></div></section><div class="row utilities"><label id="fullRes" hidden><input id="hq" type="checkbox"> 高清拍照</label>${btn("holdAim","锁定构图","outline")}${btn('system','系统拍摄 / 选图')}${btn('relock','重新推荐')}${btn('unseed','自动选主体')}${btn('pair','添加第二主体')}${btn('alt','备选方案')}${btn('analyseLive','分析当前帧')}<button data-sample="4" data-next="2">静物示例</button></div>
+ <div id="pan" hidden><p>照片练习 · 调整取景后按快门。实拍时换景会自动更新目标。</p>${slider('z','放大',1,2.6,1,.01)}${slider('px','水平',0,1,.5,.01)}${slider('py','垂直',0,1,.5,.01)}</div>
  <details><summary>主体分割与构图说明</summary><div class="row">${params()}</div><p id="why">自动结合亮度与边界色差。点击可用颜色区域生长，复杂背景可切换聚类。若主体丢失，请点选或重新推荐。</p></details></div>`
  const screen=$('screen'),video=$('video'),still=$('still'),welcome=$('welcome')
+  const director=new Director()
+ $('lookDir').hidden=mode!==1
+ $('lookDir').onchange=()=>{side=0;style=-1;$('style').value=-1;refresh()}
+ let hold=false,options=[],planKey='',stableSince=0,second=null,adding=false,previewAt=0,wideGuide=false
+ function pairOff(){second=null;adding=false;$('pair').textContent='添加第二主体'}
+ function release(){hold=false;$('holdAim').textContent='锁定构图';$('holdAim').setAttribute('aria-pressed','false')}
+ function resetUI(){
+   $('cue').hidden=$('coach').hidden=true;$('shutter').classList.remove('ready')
+   $('liveLabel').textContent='观察画面';$('advice').textContent='正在分析…'
+   planKey='';options=[];stableSince=0
+ }
+ function drop(){
+   pairOff()
+   aim=null;streak=0;previous=null;mark=null;stableSince=0
+   if(style<0)side=0
+   $('marks').innerHTML='';$('shutter').classList.remove('ready')
+ }
+ function cue(text,ready=false){
+   $('cue').hidden=false
+   for(const el of [$('advice'),$('cue')])if(el.textContent!==text)el.textContent=text
+   $('shutter').classList.toggle('ready',ready)
+   $('cue').classList.toggle('good',ready)
+ }
+
  let stream=null,facing='environment',timer=0,current=null,aim=null,last=null,show=true,streak=0,dead=false,running=false,rev=0,request=0
- let connecting=false,mark=seed,ref=null,zoom=1,dx=.5,dy=.5,previous=null
+ let connecting=false,mark=seed,zoom=1,dx=.5,dy=.5,previous=null
  function stop(){
   stopTracks(stream)
   stream=null;video.srcObject=null;video.hidden=true;clearTimeout(timer)
@@ -184,11 +253,20 @@ function live(main){
  window.addEventListener('pagehide',hidden)
  disposed=()=>{leave();window.removeEventListener('pagehide',hidden)}
  function clear(){
-  aim=last=previous=ref=null;streak=0;rev++;$('marks').innerHTML=''
+  aim=last=previous=null;streak=0;rev++;$('marks').innerHTML='';director.reset();release();resetUI()
  }
  function redraw(){
   if(!last)return
-  $('marks').innerHTML=overlays(last,aim,show)
+  if(wideGuide){
+    $('marks').innerHTML=show?grid(0):''
+    return
+  }
+  let t=aim
+  if(stream&&aim&&last.valid&&!hold){
+    const p=last.subject,s=Math.min(Math.sqrt(aim.area/p.area),.95/(p.right-p.left),.95/(p.bottom-p.top))
+    t={...aim,source:p,matrix:'translate('+aim.x*last.w+' '+aim.y*last.h+') scale('+s+') translate('+(-p.x*last.w)+' '+(-p.y*last.h)+')'}
+  }
+  $('marks').innerHTML=overlays(last,t,show)
  }
  function layout(s){
   let w=s.videoWidth||s.width,h=s.videoHeight||s.height
@@ -211,11 +289,14 @@ function live(main){
   try{
    if(current===video&&video.readyState<2){schedule(100);return}
    const c=frame(288),d=pix(c),w=c.width,h=c.height
-   if(current===video&&mark&&previous)mark=follow(previous,d,w,h,mark)
+   if(current===video&&previous){
+     if(mark)mark=follow(previous,d,w,h,mark)
+     if(second)second=follow(previous,d,w,h,second)
+   }
    previous=d
-   const a=await job({d,w,h,opt,seed:actualSeed(mark),mode})
+   const a=await job({d,w,h,opt:{...opt,second},seed:actualSeed(mark),mode})
    if(dead||v!==rev)return
-   if(last&&(last.w!==w||last.h!==h)){aim=null;showLive(current)}
+   if(last&&(last.w!==w||last.h!==h)){clear();pairOff();mark=null;showLive(current);return}
    if(stream&&last?.valid&&a.valid&&a.w===last.w&&a.h===last.h){
      // 只平滑近邻帧边缘，不为丢失的主体生造轮廓
      const p=last.subject,r=a.subject
@@ -225,10 +306,27 @@ function live(main){
        if(diff/a.mask.length<.003){a.subject=p;a.mask=last.mask}
      }
    }
+   a.scene.gaze=mode===1?+$('lookDir').value:0
+   const now=performance.now()
+   const phase=stream?director.step(a,now,hold,aim):'still'
+   const motion=last&&a.valid&&last.valid?Math.hypot(last.subject.x-a.subject.x,last.subject.y-a.subject.y):0
    last=a
-   const list=recommend(a,mode),idx=style<0?list[0]:style
-   if(a.valid&&!aim){
-     aim=target(a,idx,mode,side);ref=a.mask
+   if(phase==='cut'||phase==='wait'||phase==='lost'){
+     drop();resetUI()
+     cue(phase==='lost'?'主体离开，重新寻找':'换景中，稍停一下')
+     return
+   }
+   if(phase==='reframe'||phase==='new'&&!hold){
+     aim=null;streak=0;stableSince=0
+     if(style<0)side=0
+   }
+   const list=aim&&options.length?options:recommend(a,mode),idx=style<0?list[0]:style
+   const wide=!!stream&&mode===3&&a.scene.horizon!=null&&(!a.valid||a.subject.area>.36)&&!mark&&!hold&&style<0
+   wideGuide=wide; if(wide)aim=null
+   if(a.valid&&!aim&&!wide){
+     aim=target(a,idx,mode,side);options=list.slice(0,3)
+     aim.reason=second&&!a.pairLost?'按两处选区的整体范围安排取景':style<0?explain(a,idx):rules[idx][2]
+
      if(!stream){
        // 已有照片没有画面外像素。在可通过裁剪达到的位置锁定引导线。
        const scale=aim.s=Math.max(1,aim.s)
@@ -239,20 +337,43 @@ function live(main){
        aim.matrix='translate('+aim.x*w+' '+aim.y*h+') scale('+scale+') translate('+(-p.x*w)+' '+(-p.y*h)+')'
      }
    }
-   const key=aim?.style??idx
-   $('liveLabel').textContent=rules[key][0]+' · '+(style<0?'推荐':'已选')
-   $('why').textContent=rules[key][2]+' 当前主体占比 '+fmt(a.subject.area)+'。'+(a.horizon?'水平线候选偏角 '+(a.horizon.deg-90)+'°。':'')+(a.noise>.09?'背景边缘密集，可尝试虚化。':'')
-   if(!a.valid||!aim){
-     $('advice').textContent=mode===3&&a.horizon?'水平线候选偏角 '+(a.horizon.deg-90)+'° · 请点选主体':'主体不明确，请点选或更换分割方法';streak=0
-   }else{
-     const m=match(a.subject,aim)
-     const iou=overlap(a,ref,aim)
-     streak=m.ok&&iou>.56?streak+1:0
-     $('why').textContent+=' 目标区域重叠度 '+fmt(iou)+'。'
-     $('advice').textContent=streak>=(stream?3:1)?'✓ 构图就绪':m.ok&&iou<=.56?'检查轮廓或重新推荐':m.tip
+   const key=wide?0:(aim?.style??idx)
+   const f=a.scene
+   const canGuide=wide||a.valid&&!!aim
+   const readyText=stream?'✓ 保持机位，可以拍摄':'✓ 可以取景'
+   let tip=instruction(a,aim,mode,!stream,wide)
+   if(a.pairLost)tip='第二主体不清晰，请重新点选'
+   if(!wide&&!a.valid)tip='未找到主体，请点选'
+   if(!stream&&zoom===1&&/滑块|垂直取景值/.test(tip))tip='先放大取景'
+   if(!tip&&stream&&(motion>.035||director.drift>.09||director.pending!=null))tip='稍停一下，稳住镜头'
+   if(!tip&&canGuide){stableSince||=now;streak++}else{stableSince=0;streak=0}
+   const ready=!!stableSince&&(!stream||now-stableSince>330&&streak>=3)
+   cue(ready?readyText:tip||'保持稳定',ready)
+   $('liveLabel').textContent=wide?'地平线 · 推荐':!canGuide?'观察画面':rules[key][0]+(hold?' · 锁定':style<0?' · 推荐':' · 已选')
+   $('coach').hidden=false
+   $('phase').textContent=hold?'手动锁定':!stream?'照片练习':!canGuide?'寻找主体':ready?'建议拍摄':'动态指导'
+   $('reason').textContent=wide?(f.skyDetail?'上方细节丰富，地平线靠下':'下方细节丰富，地平线靠上'):!canGuide?'点选主体可减少自动选区跳动':aim.reason
+   $('why').textContent=(a.valid?'主体占比 '+fmt(a.subject.area)+' · ':'')+'左右明暗相似度 '+fmt(f.mirror)+' · 高亮占比 '+fmt(f.bright)+(f.horizon!=null?' · 水平候选偏角 '+f.angle+'°':'')+'。实线为当前边界，虚线为目标参考。'
+   const menu=canGuide&&!wide?[key,...options.filter(i=>i!==key)].slice(0,3):[]
+   const nextKey=menu.join(',')+'|'+style
+   if(nextKey!==planKey){
+     planKey=nextKey
+     $('plans').innerHTML=menu.map((i,j)=>'<button data-plan="'+i+'" class="'+(j?'':'chosen')+'"><canvas width="126" height="84"></canvas>'+rules[i][0]+'</button>').join('')
+   }
+
+   if(now-previewAt>450||!stream||$('plans').firstElementChild?.title===''){
+     previewAt=now
+     for(const b of $$('#plans button')){
+       const plan=+b.dataset.plan,t=plan===key?aim:target(a,plan,mode,side)
+       const mini=b.querySelector('canvas'),ctx=g(mini)
+       const p=a.subject,z=Math.max(1,Math.min(.98/(p.right-p.left),.98/(p.bottom-p.top),Math.max(1.08,Math.sqrt(t.area/p.area)))),cw=w/z,ch=h/z
+       const x=clamp(p.x*w-t.x*cw,Math.max(0,p.right*w-cw),Math.min(w-cw,p.left*w)),y=clamp(p.y*h-t.y*ch,Math.max(0,p.bottom*h-ch),Math.min(h-ch,p.top*h))
+       mini.width=Math.round(84*w/h);ctx.drawImage(c,x,y,cw,ch,0,0,mini.width,84)
+       b.title='画内裁剪示意 · '+explain(a,plan)
+     }
    }
    redraw()
-  }catch(e){if(!dead)$('advice').textContent='暂时无法分析，请重新选择主体'}
+  }catch(e){if(!dead){drop();resetUI();cue('暂时无法分析，请重新选择主体')}}
   finally{running=false;if(!dead&&stream)schedule(24)}
  }
  function refresh(){clear();schedule()}
@@ -303,6 +424,8 @@ function stopTracks(s){
 function showLive(s){
  layout(s)
  const liveNow=s===video
+ $('fullRes').hidden=!liveNow||!window.ImageCapture||!window.ImageCapture.prototype.takePhoto
+ if($('fullRes').hidden)$('hq').checked=false
  $('shutter').textContent=liveNow?'拍照':'取景'
  $('shutter').setAttribute('aria-label',liveNow?'拍照':'使用取景结果')
  $('flip').disabled=!liveNow
@@ -336,7 +459,7 @@ async function start(){
    async function acquire(){
      let feed
      try{
-      feed=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}})
+      feed=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:3840},height:{ideal:2160}}})
      }catch(err){
       if(!valid()||!['OverconstrainedError','NotFoundError','TypeError'].includes(err.name))throw err
       feed=await navigator.mediaDevices.getUserMedia({audio:false,video:true})
@@ -357,7 +480,7 @@ async function start(){
    await Promise.race([acquire(),new Promise((_,fail)=>{alarm=setTimeout(()=>fail(Error('等待相机超时。请检查浏览器权限提示，或改用系统拍摄。')),18000)})])
    if(!valid()){stopTracks(s);return}
    if(!s?.getVideoTracks().some(t=>t.readyState==='live'))throw Error('摄像头连接已结束，请重试。')
-   current=video;mark=null;clear();showLive(video);schedule()
+   current=video;pairOff();mark=null;clear();showLive(video);schedule()
    s.getVideoTracks()[0].onended=()=>{if(valid()){stop();failure('摄像头已断开。请检查后重新连接。')}}
  }catch(e){
    stopTracks(s)
@@ -369,7 +492,7 @@ function close(){
  request++;connecting=false;stop();current=null;clear();still.hidden=true
  waiting('请重新启用摄像头，或直接导入照片。','相机已关闭')
  setStatus('相机已关闭')
- if(src){mark=seed;stillView()}
+ if(src){pairOff();mark=seed;stillView()}
 }
 function nativeCapture(){
  if(stream||connecting)close()
@@ -385,22 +508,45 @@ function nativeCapture(){
  video.onresize=()=>{if(current===video&&video.videoWidth>15&&video.videoHeight>15)layout(video)}
  $('flip').disabled=true
  $('flip').onclick=()=>{facing=facing==='environment'?'user':'environment';start()}
- $('modePick').onchange=e=>{mode=+e.target.value;refresh()}
- $('style').onchange=e=>{style=+e.target.value;refresh()}
- $('alt').onclick=()=>{if(!last)return note('请先载入画面');const list=recommend(last,mode);style=list.find(i=>i!==(aim?.style??style));$('style').value=style;refresh()}
+ $('modePick').onchange=e=>{mode=+e.target.value;$('lookDir').hidden=mode!==1;style=-1;side=0;$('style').value=-1;refresh()}
+ $('style').onchange=e=>{style=+e.target.value;side=0;refresh()}
+ $('holdAim').onclick=()=>{
+   if(hold){release();refresh();return}
+   if(!aim||!last?.valid)return note('请先点选需要锁定的主体')
+   hold=true;$('holdAim').textContent='解除锁定';$('holdAim').setAttribute('aria-pressed','true');schedule()
+ }
+ function choose(i){style=i;side=0;$('style').value=style;refresh()}
+ $('plans').onclick=e=>{if(e.target.dataset.plan!=null)choose(+e.target.dataset.plan)}
+ $('alt').onclick=()=>{
+   if(!aim||!options.length)return note('请先选定主体')
+   choose(options[(options.indexOf(aim.style)+1)%options.length])
+ }
+
  $('gridToggle').onclick=()=>{show=!show;$('gridToggle').textContent='辅助线'+(show?' ✓':'');redraw()}
- $('mirror').onclick=()=>{side=aim?(aim.x>=.5?-1:1):1;refresh()}
+ $('mirror').onclick=()=>{if(aim&&style<0){style=aim.style;$('style').value=style}side=aim?(aim.x>=.5?-1:1):1;refresh()}
  $('relock').onclick=()=>{style=-1;side=0;$('style').value=-1;refresh()}
- $('unseed').onclick=()=>{mark=null;opt.method='auto';$('algo').value='auto';refresh()}
+ $('unseed').onclick=()=>{pairOff();mark=null;opt.method='auto';$('algo').value='auto';refresh()}
  bindParams(refresh)
- screen.onclick=e=>{if(!current)return;mark=point(e,screen);refresh()}
+ $('pair').onclick=()=>{
+   if(!mark)return note('先在画面中点选第一主体')
+   if(adding||second){pairOff();refresh();return}
+   adding=true;$('pair').textContent='取消添加';note('点选画面中的第二主体')
+ }
+ screen.onclick=e=>{
+   if(!current)return
+   if(adding){second=point(e,screen);adding=false;$('pair').textContent='移除第二主体'}
+   else{pairOff();mark=point(e,screen)}
+   refresh()
+ }
  for(const k of ['px','py','z'])$(k).oninput=()=>{
+  const oldZoom=zoom,oldX=dx,oldY=dy
   let sx=mark?mark.x/zoom+dx*(1-1/zoom):0,sy=mark?mark.y/zoom+dy*(1-1/zoom):0
   dx=+$('px').value;dy=+$('py').value;zoom=+$('z').value
+  if(second)second={x:clamp((second.x/oldZoom+oldX*(1-1/oldZoom)-dx*(1-1/zoom))*zoom),y:clamp((second.y/oldZoom+oldY*(1-1/oldZoom)-dy*(1-1/zoom))*zoom)}
   if(mark)mark={x:clamp((sx-dx*(1-1/zoom))*zoom),y:clamp((sy-dy*(1-1/zoom))*zoom)}
   $('n'+k).textContent=$(k).value;rev++;stillView()
  }
-function capture(p){
+async function capture(p){
  if(!current){if(!connecting)start();return}
  if(current===video&&(video.readyState<2||video.videoWidth<16||!stream?.getVideoTracks().some(t=>t.readyState==='live'))){
    note('暂时未收到有效画面，请等待画面恢复或重开相机');return
@@ -410,9 +556,27 @@ function capture(p){
    shot=frame(5000)
    if(shot.width<1||shot.height<1)throw Error('empty')
  }catch{note('无法获取本帧，请重试或换用系统拍摄');return}
- const taken=current===video
- reset(shot,taken?'实时拍摄':'重新取景',p,mark)
- if(taken&&p===4)note('已拍摄 · 点击「保存原片」下载，或调整后导出')
+ const taken=current===video,shotSeed=mark
+ let fallback=''
+ if(taken&&p===4&&$('hq').checked&&window.ImageCapture){
+   const session=request
+   $('shutter').disabled=true
+   let alarm
+   try{
+     const photo=new ImageCapture(stream.getVideoTracks()[0])
+     const blob=await Promise.race([photo.takePhoto(),new Promise((_,reject)=>{alarm=setTimeout(reject,3800)})])
+     const img=await createImageBitmap(blob)
+     if(Math.abs(img.width/img.height/(shot.width/shot.height)-1)<.045&&img.width>shot.width){
+       shot=scaled(img,Math.min(8192,Math.sqrt(16000000/(img.width*img.height))*Math.max(img.width,img.height)))
+     }else fallback='高清画幅或像素不适合，已保留取景帧'
+     img.close()
+   }catch{fallback='高清拍照不可用，已保留取景帧'}
+   finally{clearTimeout(alarm)}
+   if(dead||session!==request)return
+   $('shutter').disabled=false
+ }
+ reset(shot,taken?'实时拍摄':'重新取景',p,shotSeed)
+ if(taken&&p===4)note(fallback||'已自动优化 · 点「上一步」还原原片')
 }
  $('shutter').onclick=()=>capture(4);$('analyseLive').onclick=()=>capture(5)
  if(src)stillView()
@@ -471,11 +635,12 @@ function analysis(main){
  update()
 }
 function editor(main){
- main.innerHTML=`<div class="bar"><strong>Photo Lab</strong><span id="fileName"></span><div class="row">${['实时拍摄','系统相机'].includes(title)?btn('directSave','保存原片','outline')+btn('retake','重拍'):''}${btn('undo','↶ 撤销')}${btn('redo','↷ 重做')}${btn('reset','全部复位')}${go(5,'视觉分析')}${btn('export','导出　↗','primary')}</div></div>
- <div class="darkroom"><section class="bench"><div class="mat"><div id="paper"><canvas id="result"></canvas><canvas id="before" class="overlay"></canvas><canvas id="paint" class="overlay" hidden></canvas><div class="overlay" id="cropMark"></div><i id="divider" hidden></i></div></div>
+ main.innerHTML=`<div class="bar"><strong>Photo Lab</strong><span id="fileName"></span><div class="row">${['实时拍摄','系统相机'].includes(title)?btn('directSave','保存原片','outline')+btn('retake','重拍'):''}${btn('reset','全部复位')}${go(5,'视觉分析')}${btn('export','导出　↗','primary')}</div></div>
+ <div class="timeline"><button id="undo">↶ 上一步</button><button id="redo">↷ 重做</button><select id="steps" aria-label="编辑历史"></select><button id="enhance">自动优化</button><span id="toneInfo"></span></div>
+<div class="darkroom"><section class="bench"><div class="mat"><div id="paper"><canvas id="result"></canvas><canvas id="before" class="overlay"></canvas><canvas id="paint" class="overlay" hidden></canvas><div class="overlay" id="cropMark"></div><i id="divider" hidden></i></div></div>
  <div class="row strip">${btn('hold','按住看原片')}${btn('split','划动对比')}${btn('minus','−')}${btn('fit','100%')}${btn('plus','＋')}<span id="size"></span><span id="progress" role="status"></span></div></section>
  <aside class="tools"><div class="tooltabs">${['光影','色彩','细节','景深','预设','构图'].map((n,i)=>`<button data-tab="${i}">${n}</button>`).join('')}</div>
- <canvas id="hist" width="320" height="69" aria-label="RGB直方图"></canvas><div id="adjust"></div></aside></div><dialog id="dialog"><form method="dialog"><div class="sectionTitle"><h2>导出照片</h2><button aria-label="关闭">✕</button></div><label>文件格式<select id="type"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select></label>${slider('quality','JPEG 质量',55,100,95)}<div id="resolution"></div><p>保存调整后的成片，不包含辅助线或遮罩。</p><div class="row"><button type="button" id="original" class="outline">导出原片</button><button type="button" class="primary" id="save">保存成片</button></div></form></dialog>`
+ <div class="draftbar"><label><input type="checkbox" id="autosave"> 自动保存本机草稿</label><button id="forget">清除草稿</button><span id="draftState"></span></div><canvas id="hist" width="320" height="69" aria-label="RGB直方图"></canvas><div id="adjust"></div></aside></div><dialog id="dialog"><form method="dialog"><div class="sectionTitle"><h2>导出照片</h2><button aria-label="关闭">✕</button></div><label>文件格式<select id="type"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select></label>${slider('quality','JPEG 质量',55,100,95)}<div id="resolution"></div><p>保存调整后的成片，不包含辅助线或遮罩。</p><div class="row"><button type="button" id="original" class="outline">导出原片</button><button type="button" class="primary" id="save">保存成片</button></div></form></dialog>`
  if($('directSave')){
   $('directSave').onclick=()=>save(src)
   $('retake').onclick=()=>{navigate(2);$('start').click()}
@@ -486,21 +651,61 @@ function editor(main){
  let work=false,next=null,timer=0,version=0,zoom=1,tx=0,ty=0,compare=false,split=.5,held=false,drag=null
  let special='',brush='pick',radius=.04,a=null,mask=null,autoKey='',locked=false,dirty=false
  const explanations=['曝光以 2 的 EV 次幂缩放亮度。Gamma 改变中间调，均衡化按灰度累计分布重映射亮度。','以亮度为中轴调节色差，曲线通过三个可调节点分段线性插值。','中值滤波抑制孤立噪点。双边滤波同时比较颜色和位置。USM 增强原图与高斯平滑图的差值。','选区来自前景分割。用高斯卷积平滑边缘，按掩码混合清晰前景和虚化背景。','预设中的调色参数按强度叠加。所有变换始终从原片重新计算。','通过单应矩阵把四边形校正到矩形。裁剪和旋转使用逆向映射与双线性插值。']
+ $('autosave').checked=autosave
+ $('draftState').textContent=autosave?'已启用本机草稿':'开启后覆盖本浏览器上一份草稿'
+ $('autosave').onchange=e=>{
+   autosave=e.target.checked
+   $('draftState').textContent=autosave?'保存中…':'已暂停，不会清除已有草稿'
+   storeEdit(0)
+ }
+ $('forget').onclick=async()=>{
+   if(!confirm('清除本浏览器保存的 FrameLab 草稿？当前编辑不会改变。'))return
+   autosave=false;serial++;$('autosave').checked=false
+   try{await transact(s=>s.delete('current'));$('draftState').textContent='草稿已清除'}
+   catch{note('清除失败')}
+ }
  function updateHistory(){
-  $('undo').disabled=!history.length;$('redo').disabled=!future.length
+   $('undo').disabled=!history.length;$('redo').disabled=!future.length
+   const states=history.concat(o,future.slice().reverse())
+   $('steps').innerHTML=states.map((s,i)=>'<option value="'+i+'" '+(i===history.length?'selected':'')+'>'+i+' · '+(s.action||'原片')+'</option>').join('')
+   $('toneInfo').textContent=o.action?'曝光 '+(o.ev>0?'+':'')+o.ev+' EV　高光 '+o.high+'　阴影 '+(o.shade>0?'+':'')+o.shade:'原片 · 未调整'
  }
- function remember(){
-  if(locked)return
-  history.push(structuredClone(o));if(history.length>40)history.shift()
-  future=[];updateHistory()
+ function remember(name='手动调整'){
+   if(locked)return
+   history.push(structuredClone(o));if(history.length>40)history.splice(1,1)
+   future=[];o.action=name;updateHistory()
  }
- function change(fn){if(!locked){remember();fn();panel();render()}}
- function back(from,to){
-  if(!from.length||locked)return
-  to.push(o);o=from.pop();seed=o.seed;special='';autoKey='';panel();render()
+ function change(fn,label=['光影','色彩','细节','景深','预设','构图'][tab]){
+   if(!locked){remember(label);fn();o.action=label;panel();render()}
+ }
+ function back(from,to,n=1){
+   if(!from.length||locked)return
+   while(n--&&from.length){to.push(o);o=from.pop()}
+   seed=o.seed;special='';autoKey='';panel();render()
+ }
+ $('steps').onchange=e=>{
+   const diff=+e.target.value-history.length
+   if(diff>0)back(future,history,diff)
+   else back(history,future,-diff)
  }
  $('undo').onclick=()=>back(history,future);$('redo').onclick=()=>back(future,history)
- $('reset').onclick=()=>change(()=>{special='';o=initial();seed=null;autoKey='';fit()})
+ $('reset').onclick=()=>change(()=>{special='';o=initial();seed=null;autoKey='';fit()},'恢复原片')
+ function enhance(){
+   const values=autoTone(data.get(fast),fast.width,fast.height)
+   change(()=>{Object.assign(o,values);special='';tab=0},'自动优化')
+ }
+ $('enhance').onclick=enhance
+ function shortcut(e){
+   if(!(e.ctrlKey||e.metaKey)||$('dialog').open||locked)return
+   const k=e.key.toLowerCase()
+   if(k==='z'||k==='y'){e.preventDefault();(k==='y'||e.shiftKey?$('redo'):$('undo')).click()}
+ }
+ window.addEventListener('keydown',shortcut)
+ if(needsTone){
+    needsTone=false
+    history.push(structuredClone(o));Object.assign(o,autoTone(data.get(fast),fast.width,fast.height),{action:'自动优化'})
+ }
+
  function hist(d){
   const ctx=g($('hist')),bins=Array.from({length:3},()=>new Uint32Array(128))
   for(let i=0;i<d.length;i+=16)for(let k=0;k<3;k++)bins[k][d[i+k]>>1]++
@@ -585,7 +790,7 @@ function editor(main){
  }
  function render(quick=false){
   if(token!==seq||locked)return
-  version++;showSize()
+  storeEdit();version++;showSize()
   if(special){
    next=null;result.width=small.width;result.height=small.height;g(result).drawImage(small,0,0)
    overlay();comparison();layout();$('progress').textContent=special==='mask'?'原片选区':'原片四角';return
@@ -608,11 +813,11 @@ function editor(main){
  function handleSlider(input,key,start){
   let changed=false
   input.oninput=()=>{
-    if(!changed){remember();changed=true}
+    if(!changed){remember(controls.flat().find(v=>v[0]===key)?.[1]||'取景参数');changed=true}
     o[key]=+input.value;$('n'+key).textContent=input.value;render(true)
     if(tab===1)graph()
   }
-  input.onchange=()=>{changed=false;render()}
+  input.onchange=()=>{changed=false;updateHistory();render()}
   input.parentNode.ondblclick=()=>change(()=>o[key]=start)
  }
  function graph(){
@@ -696,14 +901,14 @@ function editor(main){
    const p=point(e,paper)
    drag={p,x:e.clientX,y:e.clientY,tx,ty,cx:o.cx,cy:o.cy}
    if(special==='mask'){
-    remember()
+    remember('前景选区')
     if(brush==='pick'){o.seed=seed=p;o.strokes=[];drag=null}
     else o.strokes.push({erase:brush==='erase',pts:[[p.x,p.y]],r:radius})
     overlay()
    }else if(special==='quad'){
-    remember();let distances=o.quad.map(([x,y])=>Math.hypot(x-p.x,y-p.y));drag.i=distances.indexOf(Math.min(...distances))
+    remember('透视校正');let distances=o.quad.map(([x,y])=>Math.hypot(x-p.x,y-p.y));drag.i=distances.indexOf(Math.min(...distances))
    }else if(compare){split=p.x;comparison()}
-   else if(tab===5&&zoom===1)remember()
+   else if(tab===5&&zoom===1)remember('裁剪位置')
  }
  paper.onpointermove=e=>{
    if(!drag)return
@@ -737,9 +942,11 @@ function editor(main){
    }catch(e){if(token===seq)note('内存不足或导出失败，请缩小原图后重试')}
    finally{locked=false;if(token===seq){$('save').disabled=false;$('save').textContent='保存成片'}}
  }
- disposed=()=>{resize.disconnect();clearTimeout(timer)}
+ disposed=()=>{resize.disconnect();clearTimeout(timer);window.removeEventListener('keydown',shortcut)}
  panel();render()
 }
  navigate(0)
  return ()=>{disposed();stopWorker();seq++;root.replaceChildren()}
 }
+
+

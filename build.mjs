@@ -5,7 +5,7 @@ const read=path=>readFile(path,'utf8')
 const js=async name=>(await read('src/'+name+'.js')).replace(/^import .+$/gm,'').replace(/^export /gm,'')
 const css=await read('src/style.css')
 const image=(await readFile('public/plates.jpg')).toString('base64')
-const cv=await js('vision')+'\n'+await js('edit')
+const cv=await js('director')+'\n'+await js('vision')+'\n'+await js('edit')
 const worker=cv+'\n'+await js('worker')
 const program=cv+'\n'+await js('app')+'\n'+
  `const url=URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:"text/javascript"}))
