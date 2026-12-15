@@ -2913,7 +2913,7 @@ function mount(root,sheet,makeWorker,works){
       return c
     }})
   if(p===4){
-   if(!src)main.innerHTML=intro(p,'支持 JPEG、PNG、WebP。所有处理均在此设备完成。')+empty(p)
+   if(!src)main.innerHTML=intro(p,'支持 JPEG、PNG、WebP。')+empty(p)
    else editor(main)
   }
   $('file').onchange=e=>{readFile(e.target.files?.[0],dest);e.target.value=''}
