@@ -1,4 +1,10 @@
-# FrameLab 4.6
+# FrameLab 4.6 · 摄影构图工作室
+
+[打开 GitHub Pages](https://oasismiao.github.io/FrameLab/) · [备用网站](https://framelab-miao-42.laceyauk4.chatgpt.site/) · [版本记录](CHANGELOG.md) · [算法说明](ALGORITHMS.md)
+
+手机浏览器打开后，在智能拍摄中允许使用摄像头，或选择已有照片。美学增强可按需开启。
+
+本仓库从 main 分支的 docs 目录发布。更新时运行 `node web.mjs`，将 web 目录中的全部五个文件复制到 docs 并一起提交。保留 docs/.nojekyll。
 
 ## 运行
 
