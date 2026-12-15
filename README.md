@@ -1,4 +1,4 @@
-# FrameLab 4.1
+# FrameLab 4.2
 
 ## 运行
 
@@ -19,3 +19,7 @@
 ## 验证
 
 执行 node --test tests/*.test.js 可运行算法测试。浏览器测试需 Playwright 与 Chrome。构建后可分别运行 node tests/drag.cjs、node tests/study.cjs、node tests/browser.cjs、node tests/camera.cjs、node tests/lab.cjs。相机测试使用模拟视频流。
+
+## 智能拍摄 4.2
+
+白色实线跟踪主体，金色虚线随背景移动。调整机位或短暂遮挡不会立即重选。手动锁定已移除，仍可点重新推荐、指定构图或点选新主体。背景跟踪为二维近似，快速甩动、纹理稀少、强透视或大面积运动时可能暂时停留或漂移。构建后运行 node tests/anchor.cjs 可用模拟视频检查虚线投影。

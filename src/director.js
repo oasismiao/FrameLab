@@ -149,48 +149,206 @@ export function explain(a,i){
  ][i]
 }
 // 状态机只保存小型描述符。渐进移动与硬切分别处理，不按固定时钟刷新目标。
+// 在取景缩略图上估计背景从参考帧到当前帧的相似变换。
+// 相邻帧的分割只用于排除前景，不直接移动目标。优先复用同一参考帧，避免静止时累积漂移。
+const identityPose=()=>({a:1,b:0,x:0,y:0})
+function project(m,x,y){
+ return {x:m.a*x-m.b*y+m.x,y:m.b*x+m.a*y+m.y}
+}
+function composePose(m,n){
+ return {...project(m,n.x,n.y),a:m.a*n.a-m.b*n.b,b:m.b*n.a+m.a*n.b}
+}
+function grayFrame(data){
+ const gray=new Uint8Array(data.length/4)
+ for(let i=0;i<gray.length;i++)gray[i]=(data[4*i]*77+data[4*i+1]*150+data[4*i+2]*29)>>8
+ return gray
+}
+function referenceFrame(frame,pixels,pose){
+ const {w,h,mask}=frame,edges=[],points=[],p=frame.subject
+ const gw=w/8,gh=h/6
+ for(let row=0;row<6;row++)for(let col=0;col<8;col++){
+   let best=0,key=null,edge=null
+   for(let y=Math.max(7,Math.ceil(row*gh));y<Math.min(h-7,(row+1)*gh);y+=2)
+   for(let x=Math.max(7,Math.ceil(col*gw));x<Math.min(w-7,(col+1)*gw);x+=2){
+     if(frame.valid&&p.area<.32&&x>=w*p.left-6&&x<=w*p.right+6&&y>=h*p.top-6&&y<=h*p.bottom+6)continue
+     const k=y*w+x
+     if(mask&&(mask[k]||mask[k+5]||mask[k-5]||mask[k-5*w]||mask[k+5*w]||mask[k-4*w-4]||mask[k+4*w+4]||mask[k+4*w-4]||mask[k-4*w+4]))continue
+     const gx=pixels[k+2]-pixels[k-2],gy=pixels[k+2*w]-pixels[k-2*w]
+     const strength=Math.abs(gx)+Math.abs(gy)
+     if(strength>9&&strength>(edge?.strength||0))edge={x,y,k,gx,gy,strength}
+     let xx=0,yy=0,xy=0
+     for(let j=-2;j<=2;j+=2)for(let i=-2;i<=2;i+=2){
+       const n=k+i+j*w,u=pixels[n+1]-pixels[n-1],v=pixels[n+w]-pixels[n-w]
+       xx+=u*u;yy+=v*v;xy+=u*v
+     }
+     const score=(xx*yy-xy*xy)/(xx+yy+1)
+     if(score>best&&score>85){best=score;key={x,y,k}}
+   }
+   if(key)points.push(key)
+   if(edge)edges.push(edge)
+ }
+ return {points,edges,pixels,pose}
+}
+// 归一化小块的平方误差。亮度整体升降不会改变匹配位置。
+function matchScene(ref,pixels,w,h){
+ if(!ref||ref.points.length<4)return null
+ const pairs=[],offsets=[]
+ for(let v=-4;v<=4;v+=2)for(let u=-4;u<=4;u+=2)offsets.push(v*w+u)
+ const r=Math.min(24,Math.floor(Math.min(w,h)*.16))
+ for(const {x,y,k} of ref.points){
+   let cost=Infinity,bx=0,by=0
+   const patch=offsets.map(i=>ref.pixels[k+i])
+   const mean=patch.reduce((s,n)=>s+n,0)/25
+   const variance=patch.reduce((s,n)=>s+(n-mean)**2,0)/25
+   if(variance<12)continue
+   const search=(x0,y0,radius,step)=>{
+    for(let v=y0-radius;v<=y0+radius;v+=step){
+     if(y+v<4||y+v>=h-4)continue
+     for(let u=x0-radius;u<=x0+radius;u+=step){
+       if(x+u<4||x+u>=w-4)continue
+       const j=k+v*w+u
+       let sum=0,sq=0
+       for(let n=0;n<25;n++){const d=patch[n]-pixels[j+offsets[n]];sum+=d;sq+=d*d}
+       const error=(sq-sum*sum/25)/25+.018*(u*u+v*v)
+       if(error<cost){cost=error;bx=u;by=v}
+     }
+    }
+   }
+   // 先在较稀疏的位移网格上搜索，再精确到一个像素。
+   search(0,0,r-r%2,2);search(bx,by,2,1)
+   if(cost>variance*.25+12&&ref.points.length<22)search(0,0,r,1)
+   if(cost<Math.min(650,variance*.42+22))pairs.push({x,y,u:x+bx,v:y+by})
+ }
+ if(pairs.length<4)return null
+ // 从分散的匹配点对提出旋转、缩放与平移假设，用最多一致点重估。
+ let best=[],residual=Infinity
+ for(let i=0;i<pairs.length;i++)for(let j=0;j<i;j++){
+   const p=pairs[i],q=pairs[j],x=q.x-p.x,y=q.y-p.y,u=q.u-p.u,v=q.v-p.v,l=x*x+y*y
+   if(l<.045*(w*w+h*h))continue
+   const a=(x*u+y*v)/l,b=(x*v-y*u)/l
+   if(Math.abs(b)>.24||a<.8||a>1.23)continue
+   const tx=p.u-a*p.x+b*p.y,ty=p.v-b*p.x-a*p.y
+   let err=0
+   const inliers=[]
+   for(const s of pairs){
+     const d=(a*s.x-b*s.y+tx-s.u)**2+(b*s.x+a*s.y+ty-s.v)**2
+     if(d<5){inliers.push(s);err+=d}
+   }
+   if(inliers.length>best.length||inliers.length===best.length&&err<residual){best=inliers;residual=err}
+ }
+ if(best.length<Math.max(4,ref.points.length*.20,pairs.length*.45))return null
+ const avg=k=>best.reduce((s,p)=>s+p[k],0)/best.length
+ const x=avg('x'),y=avg('y'),u=avg('u'),v=avg('v')
+ let dot=0,cross=0,norm=0
+ for(const p of best){
+   const dx=p.x-x,dy=p.y-y
+   dot+=dx*(p.u-u)+dy*(p.v-v);cross+=dx*(p.v-v)-dy*(p.u-u);norm+=dx*dx+dy*dy
+ }
+ const a=dot/norm,b=cross/norm
+ return {a,b,x:u-a*x+b*y,y:v-b*x-a*y}
+}
+// 低角点场景用分散的背景边缘补充平移估计。只有多个区域同时重合才接受。
+function edgeShift(ref,pixels,w,h){
+ const samples=ref.edges
+ if(samples.length<8)return null
+ const radius=Math.min(24,Math.floor(Math.min(w,h)*.16))
+ let error=Infinity,second=Infinity,dx=0,dy=0
+ const scores=[]
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+   let cost=0,n=0
+   for(const p of samples){
+     if(p.x+x<2||p.y+y<2||p.x+x>=w-2||p.y+y>=h-2)continue
+     const k=p.k+y*w+x
+     const diff=Math.abs(p.gx-pixels[k+2]+pixels[k-2])+Math.abs(p.gy-pixels[k+2*w]+pixels[k-2*w])
+     cost+=Math.min(1,diff/p.strength);n++
+   }
+   const score=n<samples.length*.65?1:cost/n+.00008*(x*x+y*y)
+   scores.push(score)
+   if(score<error){error=score;dx=x;dy=y}
+ }
+ if(error>.34)return null
+ let i=0
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++,i++)
+   if(Math.abs(dx-x)>2||Math.abs(dy-y)>2)second=Math.min(second,scores[i])
+ return second-error>.085?{a:1,b:0,x:dx,y:dy}:null
+}
+
+
+function viewOverlap(m,w,h){
+ let hits=0
+ for(let j=0;j<8;j++)for(let i=0;i<10;i++){
+   const p=project(m,w*(i+.5)/10,h*(j+.5)/8)
+   if(p.x>=0&&p.y>=0&&p.x<w&&p.y<h)hits++
+ }
+ return hits/80
+}
+function sceneChange(f,base,texture=false){
+ let changed=0,strong=0,struct=0
+ const diff=f.mean-base.mean
+ for(let i=0;i<f.grid.length;i+=3){
+   let raw=0,relative=0
+   for(let j=i;j<i+3;j++){
+     const d=f.grid[j]-base.grid[j]
+     raw+=Math.abs(d);relative+=Math.abs(d-diff)
+   }
+   if(raw>96)changed++
+   if(raw>255)strong++
+   if(relative>57)struct++
+ }
+ const n=f.grid.length/3
+ if(texture)return struct/n>.36
+ return (changed/n>.58&&struct/n>.4)||(strong/n>.72&&Math.abs(diff)>110)
+}
 export class Director{
  constructor(){this.reset()}
- reset(){this.prev=null;this.anchor=null;this.pending=null;this.lost=null;this.until=0;this.changed=0;this.drift=0}
- step(a,now,hold=false,goal=null){
-   const p=a.subject,f=a.scene,old=this.prev,base=this.anchor
-   const sample={p,f,valid:a.valid}
-   const delta=difference(f,old?.f)
-   this.drift=delta;this.prev=sample
-   if(hold){this.anchor=sample;this.until=0;this.pending=null;this.lost=null;return 'hold'}
-   const shift=base&&base.valid&&a.valid?distance(base.p,p):0
-   const hue=base?f.color.reduce((v,c,k)=>v+Math.abs(c-base.f.color[k]),0)/3:0
-   const drift=difference(f,base?.f)
-   const jump=old?.valid&&a.valid&&distance(old.p,p)>.32
-   if((jump&&distance(old.p,p)>.44)||delta>.32||(delta>.155&&(jump||hue>48))||(jump&&hue>65)){
-     this.anchor=null;this.until=now+270;this.changed++;this.pending=null;this.lost=null
-     return 'cut'
+ reset(){
+   this.prev=null;this.anchor=null;this.pending=null;this.drift=0
+   this.pose=identityPose();this.ref=null;this.frames=0
+ }
+ // 保持原轮廓的形状，只按估计出的相机运动投影；不对坐标做屏幕边缘裁切。
+ projected(goal,w,h){
+   if(!goal)return null
+   const m=this.pose,p=project(m,goal.x*w,goal.y*h)
+   return {...goal,x:p.x/w,y:p.y/h,area:goal.area*(m.a*m.a+m.b*m.b),
+     matrix:'matrix('+[m.a,m.b,-m.b,m.a,m.x,m.y].join(' ')+') '+goal.matrix}
+ }
+ step(frame,now,data){
+   const {w,h,scene:f,valid}=frame
+   this.drift=difference(f,this.prev);this.prev=f
+   const gray=data?grayFrame(data):null
+   if(!this.anchor){
+     if(!valid)return 'missing'
+     this.anchor=f
+     if(gray)this.ref=referenceFrame(frame,gray,this.pose)
+     return 'new'
    }
-   if(this.until>now){if(delta>.13)this.until=now+210;return 'wait'}
-   if(!a.valid){
-     this.lost??=now
-     if(now-this.lost>=470&&base){this.anchor=null;this.pending=null;return 'lost'}
-     return 'missing'
+   let move=gray&&this.ref&&matchScene(this.ref,gray,w,h)
+   if(!move&&gray&&this.ref)move=edgeShift(this.ref,gray,w,h)
+   if(move){
+     const m=composePose(move,this.ref.pose)
+     const shift=Math.hypot(m.x-this.pose.x,m.y-this.pose.y)+Math.hypot(m.a-this.pose.a,m.b-this.pose.b)*Math.max(w,h)
+     if(shift>.72)this.pose=m
+     if(Math.hypot(move.x,move.y)>11||Math.abs(move.a-1)>.055||Math.abs(move.b)>.045){
+       const next=referenceFrame(frame,gray,m)
+       if(next.points.length>=Math.max(6,this.ref.points.length*.5))this.ref=next
+     }
    }
-   if(this.lost!=null&&now-this.lost>180&&base&&(shift>.15||hue>25||drift>.12)){this.anchor=sample;this.lost=null;this.pending=null;return 'reframe'}
-   this.lost=null
-   if(!base||!base.valid){this.anchor=sample;this.pending=null;return 'new'}
-   const aspect=s=>(s.right-s.left)/Math.max(.001,s.bottom-s.top)
-   const shapeShift=Math.abs(Math.log(aspect(p)/Math.max(.001,aspect(base.p))))>.47
-   const progressing=goal&&distance(p,goal)+.015<distance(base.p,goal)&&hue<29&&drift<.23&&!shapeShift
-   const backgroundFlip=Math.sign(f.clutter[0]-f.clutter[1])!==Math.sign(base.f.clutter[0]-base.f.clutter[1])&&Math.abs(f.clutter[0]-f.clutter[1])>.14
-   const vpShift=f.vp&&base.f.vp&&distance(f.vp,base.f.vp)>.14
-   const moved=backgroundFlip||vpShift||!progressing&&(shapeShift||drift>.21||Math.abs(p.area-base.p.area)>.23||hue>58||shift>.34||Math.abs(f.mirror-base.f.mirror)>.37||
-     Math.abs((f.clutter[0]-f.clutter[1])-(base.f.clutter[0]-base.f.clutter[1]))>.29||
-     !!f.vp!==!!base.f.vp||Math.abs((f.horizon??.5)-(base.f.horizon??.5))>.21||!!f.diagonal!==!!base.f.diagonal)
-   if(!moved||delta>.12)this.pending=null
-   else this.pending??=now
-   if(this.pending!=null&&now-this.pending>410){
-     this.anchor=sample;this.changed++;this.pending=null;return 'reframe'
+   const noOverlap=viewOverlap(this.pose,w,h)<.22
+   const textureLost=(this.ref?.points.length>=8||difference(f,this.anchor)>.28)&&f.spread>10&&this.anchor.spread>10&&difference(f,this.anchor)>.19&&sceneChange(f,this.anchor,true)
+   const different=noOverlap||(!move&&(sceneChange(f,this.anchor)||textureLost))
+   if(!different||this.drift>.12||f.spread<5||f.mean<7||f.mean>249){
+     this.pending=null;this.frames=0
+   }else{
+     this.pending??=now
+     if(++this.frames>=4&&now-this.pending>=700){
+       this.reset()
+       return 'cut'
+     }
    }
-   return 'track'
+   return valid?'track':'missing'
  }
 }
+
 export function instruction(a,t,mode,photo=false,wide=true){
  const p=a.subject,f=a.scene
  const turn=(x,y)=>Math.abs(x)>Math.abs(y)?(x>0?'← 镜头向左':'→ 镜头向右'):(y>0?'↑ 抬高镜头':'↓ 压低镜头')

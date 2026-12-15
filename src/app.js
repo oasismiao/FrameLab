@@ -145,7 +145,7 @@ export function mount(root,sheet,makeWorker,works){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${[0,2,3,4,6].map(i=>go(i,names[i],i===page?'active':'')).join('')}</nav>${page===2?'<span class="studioMark">CAMERA　/　04</span>':'<button class="upload primary" data-file="4">＋ 导入照片</button>'}</header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.1　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.2　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(2,'进入智能拍摄 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'进入构图学堂　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${studyPhoto(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
@@ -210,7 +210,7 @@ export function mount(root,sheet,makeWorker,works){
   if(p===6&&liveSnapshot)try{frameSource=liveSnapshot()}catch{note('当前帧不可用，请等待画面恢复');return}
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.1</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.2</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
     main.innerHTML=home();$('restore').onclick=restore
@@ -260,7 +260,7 @@ export function mount(root,sheet,makeWorker,works){
  function overlays(a,t,show=true,guide=grid){
    const {w,h,subject:p}=a
    const rule=t?.style??(style<0?recommend(a,mode)[0]:style)
-   return (show?guide(rule):'')+`<svg class="overlay shapes" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${a.valid?`<path d="${p.path}" class="current"/>${t?`<path class="goal" d="${t.source.path}" transform="${t.matrix}"/>`:''}`:''}</svg>`
+   return (show?guide(rule):'')+`<svg class="overlay shapes" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${a.valid?`<path d="${p.path}" class="current"/>`:''}${t?`<path class="goal" d="${t.source.path}" transform="${t.matrix}"/>`:''}</svg>`
  }
  function params(){
   return `<label>分割方法<select id="algo">${[['自动','auto'],['Otsu 阈值','otsu'],['种子区域生长','grow'],['K-means 聚类','cluster']].map(([t,k])=>`<option value="${k}" ${opt.method===k?'selected':''}>${t}</option>`).join('')}</select></label>`+
@@ -289,7 +289,7 @@ function live(main){
  const screen=$('screen'),video=$('video'),still=$('still'),welcome=$('welcome')
  const sceneRoot=main.querySelector('.viewfinder'),stage=main.querySelector('.stage')
  const director=new Director(),nima=localNima()
- let result=null,waitingAI=false,round=0,hold=false,options=[],planKey='',stableSince=0,second=null,adding=false,previewAt=0,wideGuide=false
+ let result=null,waitingAI=false,round=0,options=[],planKey='',stableSince=0,second=null,adding=false,previewAt=0,wideGuide=false
  let stream=null,facing='environment',timer=0,current=null,aim=null,last=null,show=preferences.grid,streak=0,dead=false,running=false,rev=0,request=0
  let connecting=false,mark=seed,zoom=1,dx=.5,dy=.5,previous=null,ratio=preferences.ratio
  let ringTimer=0,aspectW=0,aspectH=0,settledAngle=null,bufferedCue='',bufferedAt=0
@@ -344,15 +344,15 @@ function live(main){
    note(preferences.ai?'已开启美学增强，候选画面在本机评分':'已切换为传统构图推荐')
  }
  function assess(c,a,base){
-   if(!preferences.ai||result||waitingAI||nima.busy||hold||style>=0||!a.valid||!base)return
+   if(!preferences.ai||result||waitingAI||nima.busy||style>=0||!a.valid||!base)return
    const id=round,rows=candidates(a,mode)
    waitingAI=true;aiBadge()
    nima.run(networks(c,rows)).then(out=>{
-     if(dead||round!==id||base!==aim||hold||style>=0)return
+     if(dead||round!==id||base!==aim||style>=0)return
      const scored=applyScores(rows,out),winner=pick(scored,true)
      result={winner}
      if(winner.i!==base.style){
-       aim=null;stableSince=0;streak=0;planKey=''
+       aim=stream?{...target(a,winner.i,mode,side),reason:explain(a,winner.i)}:null;stableSince=0;streak=0;planKey=''
      }
      schedule()
    }).catch(()=>{
@@ -365,7 +365,6 @@ function live(main){
  syncMode();aiBadge()
  $('lookDir').onchange=()=>{side=0;style=-1;$('style').value=-1;refresh()}
  function pairOff(){second=null;adding=false;$('pair').textContent='添加第二主体'}
- function release(){hold=false;setIcon('holdAim','unlock','锁定构图');$('holdAim').setAttribute('aria-pressed','false')}
  function resetUI(){
    resetModel();bufferedCue='';bufferedAt=0;settledAngle=null
    $('cue').classList.remove('above')
@@ -438,19 +437,16 @@ function live(main){
  window.addEventListener('pagehide',hidden)
  disposed=()=>{leave();window.removeEventListener('pagehide',hidden)}
  function clear(){
-   aim=last=previous=null;streak=0;rev++;$('marks').replaceChildren();director.reset();release();resetUI()
+   aim=last=previous=null;streak=0;rev++;$('marks').replaceChildren();director.reset();wideGuide=false;resetUI()
  }
  function liveGuide(i){return current===still&&src?.lesson===i&&zoom===1&&!ratio?photoGuide(i):grid(i)}
  function redraw(){
    if(!last)return
    renderLevel(last)
    if(wideGuide){$('marks').innerHTML=show?grid(0):'';return}
-   let t=aim
-   if(stream&&aim&&last.valid&&!hold){
-     const p=last.subject,s=Math.min(Math.sqrt(aim.area/p.area),.95/(p.right-p.left),.95/(p.bottom-p.top))
-     t={...aim,source:p,matrix:'translate('+aim.x*last.w+' '+aim.y*last.h+') scale('+s+') translate('+(-p.x*last.w)+' '+(-p.y*last.h)+')'}
-   }
-   $('marks').innerHTML=preferences.outline?overlays(last,t,show,liveGuide):show?liveGuide(t?.style??0):''
+   const t=stream?director.projected(aim,last.w,last.h):aim
+   const display=stream&&waitingAI?null:t
+   $('marks').innerHTML=preferences.outline?overlays(last,display,show,liveGuide):show?liveGuide(t?.style??0):''
  }
  function layout(){
    const box=viewBox()
@@ -487,22 +483,22 @@ function live(main){
    }
    a.scene.gaze=mode===1?+$('lookDir').value:0
    const now=performance.now()
-   const phase=stream?director.step(a,now,hold,aim):'still'
+   const phase=stream?director.step(a,now,d):'still'
    const motion=last&&a.valid&&last.valid?Math.hypot(last.subject.x-a.subject.x,last.subject.y-a.subject.y):0
    last=a
-   if(phase==='cut'||phase==='wait'||phase==='lost'){
+   if(phase==='cut'){
      drop();resetUI()
-     cue(phase==='lost'?'主体离开，重新寻找':'换景中，稍停一下',false,true)
+     wideGuide=false;cue('场景已变化，重新识别',false,true)
      return
    }
-   if(phase==='reframe'||phase==='new'&&!hold){
+   if(phase==='new'){
      resetModel()
      aim=null;streak=0;stableSince=0
      if(style<0)side=0
    }
    const list=aim&&options.length?options:recommend(a,mode),idx=style<0?(result?.winner?.i??list[0]):style
-   const wide=!!stream&&mode===3&&a.scene.horizon!=null&&(!a.valid||a.subject.area>.36)&&!mark&&!hold&&style<0
-   if(wide&&!wideGuide)resetModel();wideGuide=wide; if(wide)aim=null
+   const wide=!!stream&&!aim&&mode===3&&a.scene.horizon!=null&&(!a.valid||a.subject.area>.36)&&!mark&&style<0
+   if(wide&&!wideGuide)resetModel();wideGuide=wide; 
    if(a.valid&&!aim&&!wide){
      aim=target(a,idx,mode,side);options=list.slice(0,3)
      aim.reason=second&&!a.pairLost?'按两处选区的整体范围安排取景':style<0?explain(a,idx):rules[idx][2]
@@ -521,11 +517,19 @@ function live(main){
    const f=a.scene
    const canGuide=wide||a.valid&&!!aim
    const readyText=stream?'✓ 保持机位，可以拍摄':'✓ 取景已就绪'
-   let tip=instruction(a,aim,mode,!stream,wide)
+   const anchored=stream?director.projected(aim,w,h):aim
+   let tip=instruction(a,anchored,mode,!stream,wide)
+   if(stream&&anchored){
+     if(anchored.x<0||anchored.x>1||anchored.y<0||anchored.y>1)tip='目标已在画外，向原场景取景'
+     else if(tip.includes('镜头')&&!tip.includes('转动')){
+       const x=anchored.x-a.subject.x,y=anchored.y-a.subject.y
+       tip=Math.abs(x)>Math.abs(y)?(x>0?'→ 主体向右移':'← 主体向左移'):(y>0?'↓ 主体向下移':'↑ 主体向上移')
+     }
+   }
    if(a.pairLost)tip='第二主体不清晰，请重新点选'
    if(!wide&&!a.valid)tip='未找到主体，请点选'
    if(!stream&&zoom===1&&/滑块|垂直取景值/.test(tip))tip='先放大取景'
-   if(!tip&&waitingAI&&preferences.ai)tip='保持机位，比较候选'
+   if(waitingAI&&preferences.ai)tip='保持机位，比较候选'
    if(!tip&&stream&&(motion>.035||director.drift>.09||director.pending!=null))tip='稍停一下，稳住镜头'
    if(!stream&&tip==='放大取景'&&zoom>=2.59)tip='已到放大上限，试试重新推荐'
    if(adding)tip=mark?'点选第二个主体':'点选第一个主体'
@@ -533,11 +537,11 @@ function live(main){
    const ready=!!stableSince&&(!stream||now-stableSince>330&&streak>=3)
    cue(ready?readyText:tip||'保持稳定',ready,adding)
    $('fitPlan').disabled=!canGuide||!aim||ready
-   $('reframeTools').hidden=!aim||(!a.valid&&!hold)
-   $('mirror').hidden=!aim||[1,4,5,7,11].includes(aim.style);$('mirror').disabled=hold
-   $('liveLabel').textContent=wide?'地平线 · 推荐':!canGuide?'观察画面':rules[key][0]+(hold?' · 锁定':style<0?' · 推荐':' · 已选')
+   $('reframeTools').hidden=!aim||!a.valid
+   $('mirror').hidden=!aim||[1,4,5,7,11].includes(aim.style)
+   $('liveLabel').textContent=wide?'地平线 · 推荐':!canGuide?'观察画面':rules[key][0]+(style<0?' · 推荐':' · 已选')
    $('coach').hidden=false
-   $('phase').textContent=hold?'手动锁定':!canGuide?'寻找主体':ready?'建议拍摄':waitingAI?'比较方案':preferences.ai&&style<0?'美学增强':'取景指导'
+   $('phase').textContent=!canGuide?'寻找主体':ready?'建议拍摄':waitingAI?'比较方案':preferences.ai&&style<0?'美学增强':'取景指导'
    $('reason').textContent=wide?(f.skyDetail?'上方细节丰富，地平线靠下':'下方细节丰富，地平线靠上'):!canGuide?'点选主体可减少自动选区跳动':aim.reason
    $('why').textContent=(a.valid?'主体占比 '+fmt(a.subject.area)+' · ':'')+'左右明暗相似度 '+fmt(f.mirror)+' · 高亮占比 '+fmt(f.bright)+(f.horizon!=null?' · 水平候选偏角 '+f.angle+'°':'')+'。实线为当前边界，虚线为目标参考。'
    const menu=canGuide&&!wide?[key,...options.filter(i=>i!==key)].slice(0,3):[]
@@ -558,7 +562,7 @@ function live(main){
      }
    }
    redraw()
-  }catch(e){if(!dead&&v===rev&&current){drop();resetUI();cue('暂时无法分析，请重新选择主体',false,true)}}
+  }catch(e){if(!dead&&v===rev&&current){if(!stream||!aim){director.reset();drop();resetUI()}cue('暂时无法分析，请重新选择主体',false,true)}}
   finally{running=false;if(!dead&&stream)schedule(24)}
  }
  function refresh(){clear();schedule()}
@@ -701,11 +705,6 @@ function nativeCapture(){
    mode=+b.dataset.scene;syncMode();style=-1;side=0;$('style').value=-1;refresh()
  }
  $('style').onchange=e=>{style=+e.target.value;side=0;refresh()}
- $('holdAim').onclick=()=>{
-   if(hold){release();refresh();return}
-   if(!aim||!last?.valid)return note('先点选需要锁定的主体')
-   resetModel();hold=true;setIcon('holdAim','lock','解除锁定');$('holdAim').setAttribute('aria-pressed','true');schedule()
- }
  function choose(i){style=i;side=0;$('style').value=style;refresh()}
  $('plans').onclick=e=>{
    const card=e.target.closest('[data-plan]')

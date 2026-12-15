@@ -17,24 +17,24 @@ test('移动靠近目标时不追逐，硬切后等待画面稳定',()=>{
  const d=new Director(),a=shot(),b=shot(19),c=shot(88,27,225)
  assert.equal(d.step(a,0),'new')
  assert.equal(d.step(b,100),'track')
- assert.equal(d.step(c,200),'cut')
- assert.equal(d.step(c,320),'wait')
- assert.equal(d.step(c,600),'new')
+ for(const t of [200,320,600,900])assert.equal(d.step(c,t),'track')
+ assert.equal(d.step(c,1120),'cut')
+ assert.equal(d.step(c,1230),'new')
  assert.notEqual(target(a,recommend(a)[0]).x,target(c,recommend(c)[0]).x)
 })
-test('同底色更换主体或形态，手动锁定优先',()=>{
+test('同一背景下移走主体或改变形态不重算',()=>{
  const d=new Director(),a=shot(),b=shot(97),c=shot(82,212,45,54,20)
- d.step(a,0);assert.equal(d.step(b,80),'cut');d.step(b,450)
+ d.step(a,0);assert.equal(d.step(b,80),'track');d.step(b,450)
  assert.equal(d.step(c,580),'track')
- assert.equal(d.step(c,1100),'reframe')
- assert.equal(d.step(a,1150,true),'hold')
+ assert.equal(d.step(c,1100),'track')
+ assert.equal(d.step(a,1150),'track')
 })
-test('持续丢失清除旧主体，短时遮挡容忍',()=>{
+test('不因主体丢失清除背景锚点',()=>{
  const d=new Director(),a=shot(),blank=shot(180)
  d.step(a,0);assert.equal(d.step(blank,50),'missing')
  assert.equal(d.step(a,170),'track')
- d.step(blank,250);assert.equal(d.step(blank,760),'lost')
- assert.equal(d.step(a,900),'new')
+ d.step(blank,250);assert.equal(d.step(blank,1760),'missing')
+ assert.equal(d.step(a,1900),'track')
 })
 test('相似场景中改变视觉结构会改变首选',()=>{
  const a=shot(55),b=shot(8)
@@ -76,12 +76,12 @@ test('人像朝向改变留白方向',()=>{
  const right=target(a,recommend(a,1)[0],1)
  assert.ok(left.x<.5&&right.x>.5)
 })
-test('背景干扰变化持续后才换方案',()=>{
+test('背景干扰变化不换方案',()=>{
  const a=shot(22),b={...a,scene:{...a.scene,clutter:[.8,.03]}}
  const d=new Director()
  d.step(a,0)
  assert.equal(d.step(b,40),'track')
  assert.equal(d.step(a,160),'track')
  assert.equal(d.step(b,220),'track')
- assert.equal(d.step(b,705),'reframe')
+ assert.equal(d.step(b,705),'track')
 })

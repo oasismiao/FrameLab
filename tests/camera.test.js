@@ -33,13 +33,13 @@ test('深色静物不被当成逆光人像',()=>{
  assert.match(instruction(a,p,1),/补光/)
  assert.equal(instruction({...a,scene:{...scene,ambientClips:.01}},p,1),'')
 })
-test('环境干扰换侧并保持，触发重评',()=>{
+test('干扰换侧会影响初选但不触发自动重评',()=>{
  const pixels=new Uint8ClampedArray(120*80*4).fill(238)
  for(let j=15;j<65;j++)for(let i=40;i<73;i++)pixels.fill(50,4*(120*j+i),4*(120*j+i)+3)
  const a=analyze(pixels,120,80)
  const b={...a,scene:{...a.scene,clutter:[.24,.01]}},c={...a,scene:{...a.scene,clutter:[.01,.24]}}
  const d=new Director()
  d.step(b,0);assert.equal(d.step(c,200),'track')
- assert.equal(d.step(c,800),'reframe')
+ assert.equal(d.step(c,800),'track')
  assert.notEqual(rank(b).find(r=>r.i===2).sign,rank(c).find(r=>r.i===2).sign)
 })

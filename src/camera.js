@@ -19,8 +19,6 @@ const glyphs={
  flip:'M4 9a8.7 8.7 0 0 1 14-3l2 2M20 3v5h-5M20 15a8.7 8.7 0 0 1-14 3l-2-2M4 21v-5h5M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
  camera:'M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  photo:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M3 17l5-5 5 5 4-4 4 4M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
- lock:'M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M12 14v3',
- unlock:'M7 10V7a5 5 0 0 1 10 0M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M12 14v3',
  refresh:'M20 10a8.5 8.5 0 1 0-1 7M20 4v6h-6',
  mirror:'M12 3v18M9 7l-7 5 7 5V7m6 0 7 5-7 5V7',
  shine:'M10 3c1 7 2 8 8 9-6 1-7 2-8 9-1-7-2-8-8-9 6-1 7-2 8-9M19 2v6m-3-3h6',
@@ -56,7 +54,7 @@ export function cameraTemplate({modes,styleSelect,params,slider,enhanced}){
    </div>
    <div id="level" hidden><div><i></i></div><span></span></div>
    <div id="cue" hidden role="status"><i id="motionIcon">${glyph('arrow')}</i><span id="advice"></span></div>
-   <div id="reframeTools" hidden>${icon('holdAim','unlock','锁定构图') }${icon('relock','refresh','重新推荐') }${icon('mirror','mirror','留白换侧')}</div>
+   <div id="reframeTools" hidden>${icon('relock','refresh','重新推荐') }${icon('mirror','mirror','留白换侧')}</div>
  </div>
  <section id="rail">
    <div id="coach" hidden>
@@ -79,7 +77,7 @@ export function cameraTemplate({modes,styleSelect,params,slider,enhanced}){
    <div class="option"><label>画幅<select id="ratioPick"><option value="0">原始画幅</option><option value="1">1:1</option><option value="1.3333333333333333">4:3</option><option value="0.75">3:4</option><option value="1.7777777777777777">16:9</option><option value="0.5625">9:16</option></select></label><label>构图策略${styleSelect()}</label></div>
    <label id="gazeRow">人像朝向<select id="lookDir"><option value="0">未指定</option><option value="-1">人物朝左</option><option value="1">人物朝右</option></select></label>
    <div class="camChecks">${check('gridToggle','构图辅助线')}${check('contours','主体与目标轮廓')}${check('levelToggle','画面水平参考')}<div id="fullRes" hidden>${check('hq','高清拍照',false)}</div></div>
-   <p>美学增强使用 NIMA 深度学习模型，对三种候选构图辅助评分。</p><p>拖动照片可调整取景。原幅没有移动空间时会放大至 1.2 倍，点「还原」恢复。</p><p>白色实线标记当前主体，金色虚线是目标。水平参考来自画面中的长直线。</p>
+   <p>美学增强使用 NIMA 深度学习模型，对三种候选构图辅助评分。</p><p>拖动照片可调整取景。原幅没有移动空间时会放大至 1.2 倍，点「还原」恢复。</p><p>白色实线标记当前主体，金色虚线标出场景中的建议位置。轻微移动时它跟随背景，换景稳定后重新推荐。水平参考来自画面中的长直线。</p>
    <div id="subjectTools"><h3>主体选择</h3><div class="row"><button id="unseed">自动选择主体</button><button id="pair">添加第二主体</button></div></div>
    <details><summary>高级选区设置</summary>${params()}<p id="why"></p></details>
    <button id="analyseLive" class="openAnalysis" disabled>在算法实验室查看这一帧 ↗</button>
