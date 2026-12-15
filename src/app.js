@@ -145,7 +145,7 @@ export function mount(root,sheet,makeWorker,works){
  const header=()=>`<header><button data-go="0" class="logo">FrameLab<span>.</span></button><nav>${[0,2,3,4,6].map(i=>go(i,names[i],i===page?'active':'')).join('')}</nav>${page===2?'<span class="studioMark">CAMERA　/　04</span>':'<button class="upload primary" data-file="4">＋ 导入照片</button>'}</header>`
  const intro=(i,txt)=>`<div class="intro"><div><small>FrameLab &nbsp; / &nbsp; ${num(i-1)}</small><h1>${desc[i]}</h1></div><p>${txt}</p></div>`
  function home(){
-  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.4　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
+  return `<section class="hero"><div class="story"><small><b class="red">●</b> &nbsp; Edition 4.5　 /　摄影构图工作室</small><h1>The Art of<br><span>Composition</span></h1><h2>让每一次取景，都有迹可循。</h2><p>观察光线、线条与留白，跟随提示调整镜头。<br>换景自动更新构图，拍下后再精调光色。</p><div class="row"><button class="primary" data-live="on">开启相机　↗</button><button class="outline" data-file="4">导入照片</button><button data-go="6" class="link">算法实验室 ↗</button></div><p class="openInfo" id="envHint" hidden></p><button data-sample="4" data-next="2" class="link">无需相机 · 试试构图指导　→</button> <button class="link" id="restore">打开本地草稿</button></div>
    <button class="cover" data-sample="1" data-next="4">${picture(1)}<span class="caption"><small>Plate 01 &nbsp; / &nbsp; Portrait</small>自然光人像 · 试调这张照片 ↗</span></button></section>
    <div class="sectionTitle"><h2>拍摄模式 <small>Photography modes</small></h2>${go(2,'进入智能拍摄 →')}</div>${modesList()}
    <div class="spread"><div><small>Composition studies · 12</small><h2>Visual Order &amp;<br><i>Spatial Rhythm</i></h2>${go(3,'进入构图学堂　→','link')}</div>${[0,2,4].map((r,i)=>`<button data-study="${r}"><span class="frame">${studyPhoto(r)}</span><small>${num(r)}　${rules[r][0]}</small></button>`).join('')}</div>`
@@ -215,7 +215,7 @@ export function mount(root,sheet,makeWorker,works){
   if(p===6&&liveSnapshot)try{frameSource=liveSnapshot()}catch{note('当前帧不可用，请等待画面恢复');return}
   disposed();disposed=()=>{};stopWorker();seq++;importSeq++;page=p
   root.className='fl page'+p
-  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.4</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
+  root.innerHTML=header()+`<main id="main"></main><footer><b>FrameLab.</b><small>Edition 4.5</small></footer><input type="file" accept="image/*" id="file" hidden><div role="status" id="toast" hidden></div>`
   const main=$('main')
   if(p===0){
     main.innerHTML=home();$('restore').onclick=restore
@@ -373,7 +373,6 @@ function live(main){
  function resetUI(){
    shotReady.reset()
    resetModel();bufferedCue='';bufferedAt=0;settledAngle=null
-   $('cue').classList.remove('above')
    $('cue').hidden=$('coach').hidden=$('reframeTools').hidden=$('level').hidden=true
    $('shutter').classList.remove('ready')
    $('plans').replaceChildren()
@@ -394,11 +393,6 @@ function live(main){
    const el=$('cue')
    if(!instant&&stream&&!ready&&!el.hidden&&!el.classList.contains('good')&&now-bufferedAt<105)return
    el.hidden=false
-   // 主体贴下边时，把提示移到上方留白，避免挡住轮廓。
-   if(last?.valid){
-     const placeAbove=last.subject.bottom>.86&&last.subject.top>.20&&stage.clientHeight-screen.clientHeight<85&&stage.clientWidth>330
-     el.classList.toggle('above',placeAbove)
-   }
    const degrees={'←':180,'→':0,'↑':-90,'↓':90}
    const arrow=degrees[text[0]],symbol=$('motionIcon')
    symbol.hidden=arrow==null
