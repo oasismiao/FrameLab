@@ -1,4 +1,4 @@
-import {detectPerson} from './people.js
+import {detectPerson} from './people.js'
 import {describe,rank,placement} from './director.js'
 // FrameLab · 课堂算法与构图决策。无网络依赖，分析像素均来自当前帧。
 // 坐标在内部使用像素，返回的重心、目标点和面积是 0..1 的归一化量。
